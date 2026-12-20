@@ -199,6 +199,8 @@ svg use { pointer-events: none; }
 .track .profile { height: 40px; }
 .seg-line { margin: 8px 0 0; font-size: var(--t-14); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .seg-line b { font-weight: 500; color: var(--ink); }
+.next-line { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.next-line:empty { display: none; }
 
 .toast {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);

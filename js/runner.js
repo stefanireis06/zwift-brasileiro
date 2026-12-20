@@ -158,12 +158,31 @@ export class Runner {
     this.root.add(shadow);
 
     this.phase = 0;
+    this.mode = 'run';
+    this.shadow = shadow;
+    this.bike = makeBike();
+    this.bike.visible = false;
+    this.root.add(this.bike);
+    this.crank = 0;
     this.gait = 0; // 0 = parada, 1 = andando/correndo
     this.time = 0;
   }
 
   // speedKmh: velocidade atual. moved: metros andados neste quadro.
+  setMode(mode) {
+    this.mode = mode;
+    this.bike.visible = mode === 'bike';
+    this.shadow.scale.set(mode === 'bike' ? 1.6 : 1, mode === 'bike' ? 3.2 : 1, 1);
+    this.hips.rotation.set(0, 0, 0);
+    this.torso.rotation.set(0, 0, 0);
+    this.hips.position.set(0, 0.93, 0);
+    if (mode === 'run') {
+      [this.armL, this.armR].forEach((a, i) => (a.shoulder.rotation.z = (i ? -1 : 1) * 0.12));
+    }
+  }
+
   update(dt, speedKmh, moved) {
+    if (this.mode === 'bike') return this.updateBike(dt, speedKmh, moved);
     this.time += dt;
     const target = speedKmh > 0.3 ? 1 : 0;
     this.gait += (target - this.gait) * Math.min(1, dt * 4);
@@ -223,6 +242,125 @@ export class Runner {
       this.torso.scale.setScalar(1 + Math.sin(this.time * 2) * 0.006);
     }
   }
+}
+
+// ---------- Bike ----------
+Runner.prototype.updateBike = function (dt, speedKmh, moved) {
+  this.time += dt;
+  const B = this.bike.userData;
+  // pedivela: ~5,5 m por volta do pedal (marcha média)
+  if (moved > 0) this.crank += (moved / 5.5) * Math.PI * 2;
+  B.crank.rotation.x = this.crank;
+  B.wheels.forEach((w) => (w.rotation.x += moved / 0.34));
+
+  // Pose: sentada no selim, tronco inclinado, mãos no guidão
+  this.hips.position.set(0, 0.99, -0.26);
+  this.hips.rotation.set(0, 0, 0);
+  this.torso.rotation.set(0.72, 0, 0);
+  this.torso.scale.setScalar(1);
+  this.head.rotation.x = -0.62;
+  for (const [arm, side] of [[this.armL, 1], [this.armR, -1]]) {
+    arm.shoulder.rotation.set(-0.62, 0, side * 0.1);
+    arm.elbow.rotation.x = -0.35;
+  }
+  // Pernas por cinemática inversa até o pedal
+  const lt = 0.42, ls = 0.47;
+  const bb = B.bbPos;
+  for (const [leg, off] of [[this.legL, 0], [this.legR, Math.PI]]) {
+    const a = this.crank + off;
+    const py = bb.y + Math.sin(-a) * 0.17 + 0.07;
+    const pz = bb.z + Math.cos(-a) * 0.17;
+    const hy = this.hips.position.y - 0.02, hz = this.hips.position.z;
+    const dy = py - hy, dz = pz - hz;
+    const D = clamp(Math.hypot(dy, dz), 0.25, lt + ls - 0.005);
+    const phi = Math.atan2(-dz, -dy);
+    const alpha = Math.acos(clamp((lt * lt + D * D - ls * ls) / (2 * lt * D), -1, 1));
+    const beta = Math.acos(clamp((lt * lt + ls * ls - D * D) / (2 * lt * ls), -1, 1));
+    leg.hip.rotation.x = phi - alpha;
+    leg.knee.rotation.x = Math.PI - beta;
+    leg.ankle.rotation.x = -(leg.hip.rotation.x + leg.knee.rotation.x) + 0.1;
+  }
+  // Cabelo: vento proporcional à velocidade
+  const wind = clamp(speedKmh / 30, 0, 1);
+  for (const strand of this.hairStrands) {
+    strand.position.copy(strand.userData.base);
+    strand.position.z += -0.03 * strand.userData.weight * wind;
+    strand.position.y += Math.sin(this.time * 9 + strand.userData.weight) * 0.004 * wind;
+  }
+};
+
+function makeBike() {
+  const g = new THREE.Group();
+  const frameMat = new THREE.MeshLambertMaterial({ color: '#1f6f5c' });
+  const dark = new THREE.MeshLambertMaterial({ color: '#202322' });
+  const metal = new THREE.MeshLambertMaterial({ color: '#b9bcb8' });
+  const tube = (a, b, r = 0.022, m = frameMat) => {
+    const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+    const len = va.distanceTo(vb);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), m);
+    t.position.copy(va).add(vb).multiplyScalar(0.5);
+    t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
+    g.add(t);
+    return t;
+  };
+  const R = 0.34;
+  const rear = [0, R, -0.5], front = [0, R, 0.52];
+  const bb = [0, 0.3, -0.06], seatTop = [0, 0.86, -0.24], headTop = [0, 0.86, 0.36], headBot = [0, 0.7, 0.4];
+  tube(bb, seatTop);
+  tube(seatTop, headTop);
+  tube(bb, headBot, 0.026);
+  tube(headTop, headBot, 0.026);
+  for (const x of [-0.05, 0.05]) {
+    tube([x, ...rear.slice(1)], [0, ...bb.slice(1)], 0.014);
+    tube([x, ...rear.slice(1)], [0, ...seatTop.slice(1)], 0.014);
+    tube([x, ...front.slice(1)], [0, ...headBot.slice(1)], 0.016, metal);
+  }
+  // selim e guidão
+  tube([0, 0.86, -0.24], [0, 0.95, -0.27], 0.016, metal);
+  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.26), dark);
+  saddle.position.set(0, 0.97, -0.26);
+  g.add(saddle);
+  tube([0, 0.86, 0.36], [0, 0.98, 0.34], 0.016, metal);
+  tube([-0.2, 0.98, 0.36], [0.2, 0.98, 0.36], 0.014, dark);
+  // rodas
+  const wheels = [];
+  for (const c of [rear, front]) {
+    const w = new THREE.Group();
+    w.position.set(...c);
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(R - 0.02, 0.022, 6, 28), dark);
+    tire.rotation.y = Math.PI / 2;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(R - 0.05, 0.008, 4, 28), metal);
+    rim.rotation.y = Math.PI / 2;
+    w.add(tire, rim);
+    for (let i = 0; i < 6; i++) {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.004, (R - 0.05) * 2, 0.012), metal);
+      sp.rotation.x = (i / 6) * Math.PI;
+      w.add(sp);
+    }
+    g.add(w);
+    wheels.push(w);
+  }
+  // pedivela
+  const crank = new THREE.Group();
+  crank.position.set(...bb);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.01, 4, 20), metal);
+  ring.rotation.y = Math.PI / 2;
+  ring.position.x = 0.04;
+  crank.add(ring);
+  for (const [x, rot] of [[0.07, 0], [-0.07, Math.PI]]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.17, 0.03), dark);
+    arm.position.set(x, 0, 0);
+    arm.geometry.translate(0, 0.085, 0);
+    arm.rotation.x = rot + Math.PI / 2;
+    const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.06), dark);
+    pedal.position.set(x * 1.6, Math.cos(rot) * 0, 0);
+    arm.add(pedal);
+    pedal.position.set(0, 0.17, 0);
+    crank.add(arm);
+  }
+  g.add(crank);
+  g.userData = { wheels, crank, bbPos: new THREE.Vector3(...bb) };
+  return g;
 }
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

@@ -109,6 +109,27 @@ export function buildIbirapuera(scene) {
   group.add(obelisco);
   landmarks.push({ p: obelisco.position, r: 20 });
 
+  // Prédios dentro do parque, alinhados à pista
+  const place = (obj, d, off) => {
+    obj.position.copy(at(d, off));
+    const t = new THREE.Vector3();
+    route.sample(d, new THREE.Vector3(), t);
+    obj.rotation.y = Math.atan2(t.x, t.z);
+    group.add(obj);
+    return obj;
+  };
+  const blockAlong = (d0, d1, off, r) => {
+    for (let d = d0; d <= d1; d += r) landmarks.push({ p: at(d, off), r });
+  };
+  place(makeMAM(), 960, 30);
+  place(makeSkate(rand), 1160, 30);
+  place(makeAfro(), 1400, 74);
+  blockAlong(1360, 1440, 74, 30);
+  place(makeBienal(), 2150, 95);
+  blockAlong(2020, 2280, 95, 40);
+  const planetario = place(makePlanetario(), 2800, -62);
+  landmarks.push({ p: planetario.position, r: 30 });
+
   const fountain = makeFountain();
   const fp = lake[Math.floor(lake.length * 0.3)];
   fountain.position.set(cx + (fp[0] - cx) * 0.5, 0, cz + (fp[1] - cz) * 0.5);
@@ -155,6 +176,16 @@ export function buildIbirapuera(scene) {
   return {
     route,
     minimap: pts.filter((_, i) => i % 4 === 0),
+    landmarks: [
+      { name: 'Oca', d: 620 },
+      { name: 'MAM', d: 960 },
+      { name: 'Pista de skate da Marquise', d: 1160 },
+      { name: 'Museu Afro Brasil', d: 1400 },
+      { name: 'Auditório Ibirapuera', d: 1680 },
+      { name: 'Pavilhão da Bienal', d: 2150 },
+      { name: 'Planetário', d: 2800 },
+      { name: 'Obelisco', d: 3300 },
+    ],
     update(t) {
       fountain.userData.update(t);
     },
@@ -479,4 +510,118 @@ function addTrees(group, rand, trees) {
   blobs.count = bi;
   willows.count = wi;
   group.add(shade, trunks, blobs, willows);
+}
+
+// ---------- Prédios do parque (estilizados) ----------
+const glassMat = () => new THREE.MeshLambertMaterial({ color: '#5f7a7c', emissive: '#1d2f33', emissiveIntensity: 0.3 });
+const whiteMat = () => new THREE.MeshLambertMaterial({ color: PALETTE.white });
+
+// MAM: caixa de vidro baixa debaixo da Marquise. Local: x = lado, z = ao longo da pista.
+function makeMAM() {
+  const g = new THREE.Group();
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(18, 3.3, 34), glassMat());
+  glass.position.y = 1.75;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(18.4, 0.3, 34.4), whiteMat());
+  frame.position.y = 3.45;
+  // placa vermelha na fachada
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1, 6), new THREE.MeshLambertMaterial({ color: '#c8352c' }));
+  sign.position.set(-9.15, 2.4, 0);
+  g.add(glass, frame, sign);
+  return g;
+}
+
+// Pista de skate: obstáculos baixos e alguns skatistas no chão da Marquise
+function makeSkate(rand) {
+  const g = new THREE.Group();
+  const concrete = new THREE.MeshLambertMaterial({ color: '#b9b5ab' });
+  const rampShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(3, 0), new THREE.Vector2(3, 1)]);
+  for (let i = 0; i < 4; i++) {
+    const ramp = new THREE.Mesh(new THREE.ExtrudeGeometry(rampShape, { depth: 3, bevelEnabled: false }), concrete);
+    ramp.position.set(-8 + i * 5, 0.1, -12 + (i % 2) * 14);
+    ramp.rotation.y = (i % 2) * Math.PI;
+    g.add(ramp);
+  }
+  const ledge = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 9), concrete);
+  ledge.position.set(4, 0.35, 4);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 7), new THREE.MeshLambertMaterial({ color: '#3a3f39' }));
+  rail.position.set(-3, 0.7, 10);
+  g.add(ledge, rail);
+  const shirts = ['#c8352c', '#2f5d8a', '#e9bd3c', '#efe8d6', '#3a3f39'];
+  for (let i = 0; i < 5; i++) {
+    const p = makePerson(shirts[i]);
+    p.position.set(-9 + rand() * 18, 0.1, -14 + rand() * 28);
+    p.rotation.y = rand() * Math.PI * 2;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.8), new THREE.MeshLambertMaterial({ color: '#2a2622' }));
+    board.position.y = 0.06;
+    p.add(board);
+    g.add(p);
+  }
+  return g;
+}
+
+// Pessoa simples (sem detalhe): para figurantes do cenário
+export function makePerson(shirt) {
+  const g = new THREE.Group();
+  const skin = new THREE.MeshLambertMaterial({ color: '#c99878' });
+  const legs = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.6, 2, 6), new THREE.MeshLambertMaterial({ color: '#2b2d30' }));
+  legs.position.y = 0.5;
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.4, 2, 8), new THREE.MeshLambertMaterial({ color: shirt }));
+  body.position.y = 1.15;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), skin);
+  head.position.y = 1.6;
+  g.add(legs, body, head);
+  return g;
+}
+
+// Museu Afro Brasil (Pavilhão Padre Manoel da Nóbrega): caixa branca longa sobre pilotis
+function makeAfro() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(24, 9, 70), whiteMat());
+  body.position.y = 8;
+  const band = new THREE.Mesh(new THREE.BoxGeometry(24.2, 2.2, 70.2), glassMat());
+  band.position.y = 8.5;
+  const pil = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.4, 0.4, 3.5, 8), whiteMat(), 16);
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < 16; i++) {
+    m.makeTranslation(i % 2 ? 9 : -9, 1.75, -32 + Math.floor(i / 2) * 9);
+    pil.setMatrixAt(i, m);
+  }
+  const lobby = new THREE.Mesh(new THREE.BoxGeometry(16, 3.4, 50), glassMat());
+  lobby.position.y = 1.7;
+  g.add(body, band, pil, lobby);
+  return g;
+}
+
+// Pavilhão da Bienal: prédio enorme e baixo, com faixas horizontais de janelas
+function makeBienal() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(50, 15, 250), whiteMat());
+  body.position.y = 7.5;
+  g.add(body);
+  for (let f = 0; f < 3; f++) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(50.3, 1.3, 250.3), glassMat());
+    strip.position.y = 3.2 + f * 4.4;
+    g.add(strip);
+  }
+  // rampa sinuosa característica, vista de fora como um volume curvo na lateral
+  const ramp = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 13, 20, 1, false, 0, Math.PI), whiteMat());
+  ramp.position.set(-25, 6.5, 40);
+  ramp.rotation.y = Math.PI / 2;
+  g.add(ramp);
+  return g;
+}
+
+// Planetário: base baixa e cúpula prateada
+function makePlanetario() {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(20, 21, 5, 28), whiteMat());
+  base.position.y = 2.5;
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(17, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: '#c9ccc9', emissive: '#2a2c2a', emissiveIntensity: 0.2 })
+  );
+  dome.position.y = 5;
+  dome.scale.y = 0.85;
+  g.add(base, dome);
+  return g;
 }

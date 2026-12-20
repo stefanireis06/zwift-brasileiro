@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/app.css?v=3">
+  <link rel="stylesheet" href="css/app.css?v=5">
   <title>Treino BR</title>
 </head>
 <body>
@@ -41,8 +41,8 @@
       <header class="brand">
         <h1>Treino BR</h1>
         <div class="seg" role="tablist" aria-label="Modo">
-          <button class="on" role="tab" aria-selected="true">Corrida</button>
-          <button disabled role="tab">Bike</button>
+          <button class="on" role="tab" data-mode="run" aria-selected="true">Corrida</button>
+          <button role="tab" data-mode="bike" aria-selected="false">Bike</button>
         </div>
       </header>
 
@@ -95,13 +95,14 @@
       </div>
       <canvas id="minimap" width="160" height="160" aria-hidden="true"></canvas>
       <dl class="stats">
-        <div><dt>ritmo</dt><dd id="hPace">–:––</dd></div>
+        <div><dt id="hPaceLabel">ritmo</dt><dd id="hPace">–:––</dd></div>
         <div><dt>tempo</dt><dd id="hTime">0:00</dd></div>
         <div><dt id="hGoal">de 5 km</dt><dd id="hDist">0,00</dd></div>
       </dl>
       <div class="track">
         <svg id="profileHud" class="profile" viewBox="0 0 320 40" preserveAspectRatio="none" aria-hidden="true"></svg>
         <p id="hSeg" class="seg-line"></p>
+        <p id="hNext" class="seg-line next-line"></p>
       </div>
     </div>
 
@@ -132,13 +133,13 @@
       <p class="sum-hero"><span id="sDist"></span><small>km</small></p>
       <dl class="stats sum">
         <div><dt>tempo</dt><dd id="sTime"></dd></div>
-        <div><dt>ritmo médio</dt><dd id="sPace"></dd></div>
-        <div><dt>no parque</dt><dd id="sLaps"></dd></div>
+        <div><dt id="sPaceLabel">ritmo médio</dt><dd id="sPace"></dd></div>
+        <div><dt id="sLapsLabel">voltas</dt><dd id="sLaps"></dd></div>
       </dl>
       <button id="again" class="primary">Voltar</button>
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=3"></script>
+  <script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>

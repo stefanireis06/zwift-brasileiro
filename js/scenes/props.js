@@ -1,0 +1,217 @@
+import * as THREE from '../../vendor/three.min.js';
+import { geo, lambert, palmParts } from './corridor.js';
+import { lumpyGeometry } from './common.js';
+
+// Objetos repetidos, prontos para os cenários de rota longa.
+const C = (hex) => new THREE.Color(hex);
+const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
+
+// Janelas: textura de faixas que funciona esticada em qualquer prédio
+let winTex = null;
+function windowTexture() {
+  if (winTex) return winTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 64, 256);
+  g.fillStyle = 'rgba(40,52,58,0.55)';
+  for (let y = 6; y < 256; y += 16) for (let x = 4; x < 64; x += 12) g.fillRect(x, y, 7, 9);
+  winTex = new THREE.CanvasTexture(c);
+  winTex.colorSpace = THREE.SRGBColorSpace;
+  return winTex;
+}
+
+export function buildings({ every = 26, offset = [24, 40], h = [18, 60], w = [14, 26], d = [14, 24], colors, prob = 0.95, skip, sides, salt = 1 }) {
+  const box = geo.box();
+  const pal = (colors || ['#e8e2d6', '#d8d1c3', '#c9cdd0', '#efe5d2', '#b8bfc4', '#ddd0bb', '#cfd5cf']).map(C);
+  return {
+    every, offset, prob, skip, sides, salt, jitter: 0.2,
+    parts: [{ geo: box, mat: new THREE.MeshLambertMaterial({ map: windowTexture() }), cap: 220 }],
+    place(r, add) {
+      const hh = h[0] + Math.pow(r(), 1.5) * (h[1] - h[0]);
+      add(0, (r() - 0.5) * 4, 0, 0, w[0] + r() * (w[1] - w[0]), hh, d[0] + r() * (d[1] - d[0]), 0, pick(r, pal));
+    },
+  };
+}
+
+export function trees({ every = 10, offset = [6, 30], prob = 0.75, colors, size = [2.4, 4.6], trunk = [2.5, 5], skip, sides, salt = 2, cap = 600 }) {
+  const pal = (colors || ['#4f8040', '#5d8f47', '#6b9c50', '#467436', '#7aa75a', '#58833f']).map(C);
+  return {
+    every, offset, prob, skip, sides, salt,
+    parts: [
+      { geo: geo.cyl(5), mat: lambert('#5b4636'), cap },
+      { geo: lumpyGeometry(0.5, 0.16, 3), mat: lambert('#ffffff', { flatShading: true }), cap: cap * 2 },
+    ],
+    place(r, add) {
+      const t = trunk[0] + r() * (trunk[1] - trunk[0]);
+      const s = size[0] + r() * (size[1] - size[0]);
+      add(0, 0, 0, 0, 0.45, t + s * 0.3, 0.45);
+      const c = pick(r, pal);
+      add(1, 0, t + s * 0.35, 0, s * 2, s * 1.6, s * 2, r() * 6, c);
+      if (r() < 0.7) add(1, s * 0.5, t + s * 0.1, s * 0.4, s * 1.3, s, s * 1.3, r() * 6, c.clone().offsetHSL(0, 0, (r() - 0.5) * 0.08));
+    },
+  };
+}
+
+export function palms({ every = 18, offset = [8, 10], prob = 0.9, height = [7, 11], skip, sides, salt = 3, cap = 200, straight = false }) {
+  return {
+    every, offset, prob, skip, sides, salt,
+    parts: palmParts(cap),
+    place(r, add) {
+      const h = height[0] + r() * (height[1] - height[0]);
+      add(0, 0, 0, 0, 0.32, h, 0.32);
+      const k = straight ? 2.2 : 3.2;
+      add(1, 0, h, 0, k, k, k, r() * 6);
+    },
+  };
+}
+
+export function lamps({ every = 40, offset = [4, 4], sides = [1], salt = 4, color = '#2f3631', height = 5 }) {
+  return {
+    every, offset, sides, salt, jitter: 0,
+    parts: [
+      { geo: geo.cyl(5), mat: lambert(color), cap: 80 },
+      { geo: geo.ball(0), mat: lambert('#fff5dc', { emissive: '#ffe9b8', emissiveIntensity: 0.3 }), cap: 80 },
+    ],
+    place(r, add) {
+      add(0, 0, 0, 0, 0.16, height, 0.16);
+      add(1, 0, height, 0, 0.5, 0.5, 0.5);
+    },
+  };
+}
+
+// Pessoas paradas ou caminhando (figurantes simples)
+export function people({ every = 30, offset = [3, 8], prob = 0.5, sides, salt = 5, skip }) {
+  const shirts = ['#c8352c', '#2f5d8a', '#e9bd3c', '#efe8d6', '#3a3f39', '#d27a3e', '#5f8d43'].map(C);
+  return {
+    every, offset, prob, sides, salt, skip,
+    parts: [
+      { geo: geo.cyl(6), mat: lambert('#2b2d30'), cap: 120 },
+      { geo: geo.cyl(8), mat: lambert('#ffffff'), cap: 120 },
+      { geo: geo.ball(1), mat: lambert('#c99878'), cap: 120 },
+    ],
+    place(r, add) {
+      add(0, 0, 0, 0, 0.3, 0.85, 0.2);
+      add(1, 0, 0.85, 0, 0.42, 0.62, 0.26, 0, pick(r, shirts));
+      add(2, 0, 1.62, 0, 0.22, 0.24, 0.22);
+    },
+  };
+}
+
+export function umbrellas({ every = 9, offset = [18, 50], prob = 0.6, salt = 6, sides = [-1] }) {
+  const cols = ['#e9bd3c', '#c8352c', '#2f8a7a', '#ef8a4a', '#2f5d8a', '#f2efe6'].map(C);
+  return {
+    every, offset, prob, salt, sides,
+    parts: [
+      { geo: geo.cyl(4), mat: lambert('#eeeeee'), cap: 160 },
+      { geo: new THREE.ConeGeometry(0.5, 0.3, 8).translate(0, 0.15, 0), mat: lambert('#ffffff', { flatShading: true }), cap: 160 },
+      { geo: geo.box(), mat: lambert('#ffffff'), cap: 160 },
+    ],
+    place(r, add) {
+      add(0, 0, 0, 0, 0.05, 2.1, 0.05);
+      add(1, 0, 2.1, 0, 2.4, 1.6, 2.4, 0, pick(r, cols));
+      if (r() < 0.7) add(2, 1, 0, 0.8, 0.8, 0.05, 1.8, r(), pick(r, cols)); // canga na areia
+    },
+  };
+}
+
+// Arbusto florido (hortênsias da Graciosa, canteiros)
+export function shrubs({ every = 5, offset = [4.5, 6], prob = 0.7, colors = ['#6f8fd6', '#9b8ad8', '#d8a0c8', '#7fa7e0'], salt = 7, sides, size = [0.8, 1.4] }) {
+  const pal = colors.map(C);
+  return {
+    every, offset, prob, salt, sides,
+    parts: [
+      { geo: lumpyGeometry(0.5, 0.2, 9), mat: lambert('#4f7a3a', { flatShading: true }), cap: 400 },
+      { geo: geo.ball(1), mat: lambert('#ffffff', { flatShading: true }), cap: 800 },
+    ],
+    place(r, add) {
+      const s = size[0] + r() * (size[1] - size[0]);
+      add(0, 0, s * 0.4, 0, s * 1.6, s, s * 1.6, r() * 6);
+      const c = pick(r, pal);
+      for (let k = 0; k < 2; k++) add(1, (r() - 0.5) * s, s * 0.75, (r() - 0.5) * s, s * 0.6, s * 0.5, s * 0.6, 0, c);
+    },
+  };
+}
+
+// Mata densa: copas altas e escuras, embaúbas prateadas e samambaiaçus
+export function forest({ every = 6, offset = [5, 40], prob = 0.95, salt = 8, sides, cap = 900 }) {
+  const greens = ['#2f5a2c', '#3b6b33', '#477a3a', '#2a4f29', '#56873f'].map(C);
+  const embauba = C('#a9b8a2');
+  return {
+    every, offset, prob, salt, sides,
+    parts: [
+      { geo: geo.cyl(5), mat: lambert('#4a3b2e'), cap },
+      { geo: lumpyGeometry(0.5, 0.2, 11), mat: lambert('#ffffff', { flatShading: true }), cap: cap * 2 },
+      { geo: new THREE.ConeGeometry(0.5, 0.4, 7, 1, true).rotateX(Math.PI).translate(0, 0.2, 0), mat: lambert('#3f6a30', { flatShading: true, side: THREE.DoubleSide }), cap },
+    ],
+    place(r, add, { lat }) {
+      const k = r();
+      const near = Math.abs(lat) < 12;
+      if (k < 0.15 && near) {
+        // samambaiaçu
+        const h = 2 + r() * 2;
+        add(0, 0, 0, 0, 0.25, h, 0.25);
+        add(2, 0, h - 0.4, 0, 3, 2, 3, r() * 6);
+        return;
+      }
+      const tall = 6 + r() * 14;
+      const s = 3 + r() * 4;
+      add(0, 0, 0, 0, 0.6, tall + s * 0.3, 0.6);
+      const c = k < 0.25 ? embauba : pick(r, greens);
+      add(1, 0, tall + s * 0.3, 0, s * 2, s * 1.4, s * 2, r() * 6, c);
+      add(1, s * 0.6, tall - s * 0.1, s * 0.3, s * 1.4, s, s * 1.4, r() * 6, c.clone().offsetHSL(0, 0, -0.04));
+    },
+  };
+}
+
+// Coloca um objeto no eixo da rota, virado para a mesma direção.
+export function placeAt(ctx, obj, s, lat, y = 0) {
+  ctx.axis.at(s, lat, obj.position);
+  obj.position.y = y;
+  obj.rotation.y = ctx.axis.heading(s);
+  ctx.group.add(obj);
+  return obj;
+}
+
+export const M = {
+  white: () => lambert('#f1eee6'),
+  glass: () => lambert('#5f7a7c', { emissive: '#1d2f33', emissiveIntensity: 0.3 }),
+  stone: () => lambert('#cfc6b4'),
+  dark: () => lambert('#2f3631'),
+};
+
+export function box(w, h, d, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y + h / 2, z);
+  return m;
+}
+
+// Morro arredondado (Pão de Açúcar, Dois Irmãos, serra)
+export function mound(r, h, color, detail = 2, squash = 1) {
+  const g = new THREE.IcosahedronGeometry(1, detail);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let y = p.getY(i);
+    if (y < 0) y = 0;
+    p.setXYZ(i, p.getX(i) * r, y * h, p.getZ(i) * r * squash);
+  }
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, lambert(color, { flatShading: true }));
+  return m;
+}
+
+// Cristo Redentor estilizado (silhueta em cruz), para o alto do Corcovado
+export function cristo(scale = 1) {
+  const g = new THREE.Group();
+  const mat = lambert('#e8e4da', { emissive: '#4a463e', emissiveIntensity: 0.2 });
+  g.add(box(3, 22, 3, mat, 0, 6));
+  g.add(box(28, 3, 3, mat, 0, 22));
+  g.add(box(4, 6, 4, mat, 0, 0));
+  const head = new THREE.Mesh(new THREE.SphereGeometry(2, 8, 6), mat);
+  head.position.y = 30;
+  g.add(head);
+  g.scale.setScalar(scale);
+  return g;
+}

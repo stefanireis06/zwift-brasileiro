@@ -2,20 +2,34 @@
 // A meta é a distância. Se os trechos acabarem antes, segue no ritmo do último.
 // Os botões + e − ajustam a velocidade do trecho atual; no trecho seguinte volta ao programado.
 
-export const DEFAULT_SEGMENTS = [
-  { min: 5, kmh: 8 },
-  { min: 10, kmh: 10 },
-  { min: 5, kmh: 7 },
-];
+export const DEFAULTS = {
+  run: { segments: [{ min: 5, kmh: 8 }, { min: 10, kmh: 10 }, { min: 5, kmh: 7 }], step: 0.5 },
+  bike: { segments: [{ min: 5, kmh: 16 }, { min: 20, kmh: 24 }, { min: 5, kmh: 15 }], step: 1 },
+};
 
-const STORE_KEY = 'treino-br:last';
+const STORE_KEY = 'treino-br:v2';
 
+// Guarda o último treino de cada modo e o último cenário escolhido.
 export function loadLast() {
+  const fresh = (mode) => ({ segments: DEFAULTS[mode].segments.map((s) => ({ ...s })), goalKm: null });
+  let saved = null;
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (saved && Array.isArray(saved.segments) && saved.segments.length) return saved;
+    saved = JSON.parse(localStorage.getItem(STORE_KEY));
   } catch {}
-  return { segments: DEFAULT_SEGMENTS.map((s) => ({ ...s })), goalKm: 5, beep: true };
+  const cfg = { mode: 'run', sceneId: null, beep: true, run: fresh('run'), bike: fresh('bike'), ...(saved || {}) };
+  for (const m of ['run', 'bike']) {
+    if (!cfg[m] || !Array.isArray(cfg[m].segments) || !cfg[m].segments.length) cfg[m] = fresh(m);
+  }
+  // treino salvo pela primeira versão do app
+  try {
+    const old = JSON.parse(localStorage.getItem('treino-br:last'));
+    if (!saved && old && Array.isArray(old.segments)) {
+      cfg.run.segments = old.segments;
+      cfg.run.goalKm = old.goalKm;
+      cfg.beep = old.beep !== false;
+    }
+  } catch {}
+  return cfg;
 }
 
 export function saveLast(cfg) {

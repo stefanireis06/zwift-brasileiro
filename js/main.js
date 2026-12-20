@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.min.js';
-import { IBIRAPUERA, IBIRAPUERA_CONTROL } from './scenes/ibirapuera.js';
+import { SCENES } from './scenes/index.js';
 import { Runner } from './runner.js';
-import { Workout, loadLast, saveLast, totalMinutes, totalKm, fmtTime, fmtPace, fmtNum } from './workout.js';
+import { Workout, DEFAULTS, loadLast, saveLast, totalMinutes, totalKm, fmtTime, fmtPace, fmtNum } from './workout.js';
 import { keepAwake } from './wakelock.js';
 import { profileSVG } from './profile.js';
 
@@ -10,15 +10,8 @@ const params = new URLSearchParams(location.search);
 const TIME_SCALE = Number(params.get('fast')) || 1; // só para testes
 const SHOW_STATS = params.has('stats');
 const fmtKm = (km) => fmtNum(km, km % 1 ? 1 : 0);
-
-// ---------- Catálogo de cenários ----------
-const SCENES = [
-  { ...IBIRAPUERA, shape: IBIRAPUERA_CONTROL },
-  { id: 'ipanema', name: 'Ipanema e Leblon', lapKm: 8, soon: true,
-    shape: [[0, 0], [100, -8], [200, -4], [300, 6], [400, 2], [400, 14], [300, 18], [200, 8], [100, 4], [0, 12]] },
-  { id: 'lencois', name: 'Lençóis Maranhenses', lapKm: 10, soon: true,
-    shape: [[0, 0], [60, -40], [140, -20], [200, 30], [170, 90], [90, 110], [20, 80], [-20, 40]] },
-];
+const fmtDist = (m) => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${fmtNum(m / 1000, 1)} km`);
+const CHIPS = { run: [3, 5, 6, 8, 10, 15, 21], bike: [10, 15, 20, 30, 40, 50] };
 
 // ---------- Renderizador ----------
 const canvas = $('scene');
@@ -35,51 +28,108 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.fov = w > h ? 55 : 66;
+  // Em retrato o painel cobre o alto da tela: desloca a imagem para baixo
+  // para o horizonte (e os marcos) aparecerem logo abaixo dele.
+  if (w > h) camera.clearViewOffset();
+  else camera.setViewOffset(w, h, 0, -h * 0.085, w, h);
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
 resize();
 
-const world = IBIRAPUERA.build(scene);
-const route = world.route;
 const runner = new Runner();
 scene.add(runner.root);
-let sky = null;
-scene.traverse((o) => { if (o.userData?.followCamera) sky = o; });
 
 // ---------- Estado ----------
 const cfg = loadLast();
 let workout = null;
 let state = 'setup'; // setup | countdown | running | paused | done
 let camView = 0;
-const CAM_VIEWS = [
-  { back: 4.6, up: 2.0, side: 0, ahead: 4 },
-  { back: 9.5, up: 4.6, side: 0, ahead: 6 },
-  { back: 0.5, up: 1.5, side: 4.2, ahead: 0.5 },
-];
+const CAM_VIEWS = {
+  run: [
+    { back: 4.6, up: 2.0, side: 0, ahead: 8, lift: 1.7 },
+    { back: 9.5, up: 4.6, side: 0, ahead: 10, lift: 1.6 },
+    { back: 0.5, up: 1.5, side: 4.2, ahead: 0.5 },
+  ],
+  bike: [
+    { back: 5.6, up: 2.2, side: 0, ahead: 9, lift: 1.8 },
+    { back: 11, up: 5, side: 0, ahead: 12, lift: 1.7 },
+    { back: 0.4, up: 1.4, side: 4.8, ahead: 0.6 },
+  ],
+};
+const mode = () => cfg.mode;
+const plan = () => cfg[cfg.mode];
+
+// ---------- Cenários ----------
+let world = null;
+let worldObjs = [];
+let sky = null;
+let current = null;
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+
+function disposeObj(o) {
+  o.traverse((c) => {
+    if (c.geometry) c.geometry.dispose();
+    if (c.material) {
+      (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => {
+        if (m.map) m.map.dispose();
+        m.dispose();
+      });
+    }
+  });
+}
+
+function loadScene(sc) {
+  if (current && current.id === sc.id) return;
+  for (const o of worldObjs) {
+    scene.remove(o);
+    disposeObj(o);
+  }
+  const before = new Set(scene.children);
+  world = sc.build(scene);
+  worldObjs = scene.children.filter((c) => !before.has(c));
+  sky = null;
+  scene.traverse((o) => { if (o.userData?.followCamera) sky = o; });
+  current = sc;
+  prepMinimap();
+  camPos.set(0, 0, 0);
+}
+
+const scenesFor = (m) => SCENES.filter((s) => s.mode === m);
+function pickScene() {
+  const list = scenesFor(mode());
+  return list.find((s) => s.id === cfg.sceneId) || list[0];
+}
 
 // ---------- Montagem ----------
-function shapePath(points) {
+function shapePath(points, closed) {
   const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
-  const s = 36 / Math.max(maxX - minX, maxZ - minZ);
+  const s = 36 / Math.max(maxX - minX, maxZ - minZ, 1);
   const ox = 20 - ((minX + maxX) / 2) * s, oz = 20 - ((minZ + maxZ) / 2) * s;
-  return 'M' + points.map(([x, z]) => `${(x * s + ox).toFixed(1)} ${(z * s + oz).toFixed(1)}`).join('L') + 'Z';
+  return 'M' + points.map(([x, z]) => `${(x * s + ox).toFixed(1)} ${(z * s + oz).toFixed(1)}`).join('L') + (closed ? 'Z' : '');
+}
+
+function renderModeTabs() {
+  document.querySelectorAll('[data-mode]').forEach((b) => {
+    const on = b.dataset.mode === mode();
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on);
+  });
 }
 
 function renderScenes() {
   const box = $('scenes');
   box.innerHTML = '';
-  SCENES.forEach((s, i) => {
+  const ns = 'http://www.w3.org/2000/svg';
+  for (const s of scenesFor(mode())) {
     const b = document.createElement('button');
-    b.className = 'scene-card' + (i === 0 ? ' on' : '');
-    b.disabled = !!s.soon;
-    const ns = 'http://www.w3.org/2000/svg';
+    b.className = 'scene-card' + (current && s.id === current.id ? ' on' : '');
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 40 40');
     svg.classList.add('shape');
     const path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', shapePath(s.shape));
+    path.setAttribute('d', shapePath(s.shape, s.closedShape !== false));
     svg.appendChild(path);
     const txt = document.createElement('div');
     const name = document.createElement('span');
@@ -87,20 +137,25 @@ function renderScenes() {
     name.textContent = s.name;
     const meta = document.createElement('span');
     meta.className = 'meta';
-    meta.textContent = `volta de ${s.lapKm} km`;
+    meta.textContent = s.meta || `volta de ${fmtKm(s.lapKm)} km`;
     txt.append(name, meta);
-    const tag = document.createElement('span');
-    tag.className = 'soon';
-    tag.textContent = s.soon ? 'em breve' : '';
-    b.append(svg, txt, tag);
+    b.append(svg, txt, document.createElement('span'));
+    b.addEventListener('click', () => {
+      cfg.sceneId = s.id;
+      plan().goalKm = s.goalKm;
+      loadScene(s);
+      renderScenes();
+      renderGoal();
+      renderSegSummary();
+    });
     box.appendChild(b);
-  });
+  }
 }
 
 function lapText(km) {
-  const laps = km / IBIRAPUERA.lapKm;
+  const laps = km / current.lapKm;
   if (laps < 1) return `${fmtNum(laps * 100, 0)}% da volta`;
-  if (laps === 1) return '1 volta';
+  if (Math.abs(laps - 1) < 0.01) return '1 volta';
   return `${fmtNum(laps, laps % 1 ? 1 : 0)} voltas`;
 }
 
@@ -110,18 +165,20 @@ function sizeGoal() {
 }
 
 function renderGoal() {
-  $('goal').value = fmtKm(cfg.goalKm);
+  if (!(plan().goalKm > 0)) plan().goalKm = current.goalKm;
+  $('goal').value = fmtKm(plan().goalKm);
   sizeGoal();
-  $('lapInfo').textContent = lapText(cfg.goalKm);
+  $('lapInfo').textContent = lapText(plan().goalKm);
   const chips = $('goalChips');
   chips.innerHTML = '';
-  [3, 5, 6, 8, 10, 15, 21].forEach((km) => {
+  const values = [...new Set([...CHIPS[mode()], current.goalKm])].sort((a, b) => a - b);
+  values.forEach((km) => {
     const c = document.createElement('button');
-    c.className = 'chip' + (Number(cfg.goalKm) === km ? ' on' : '');
+    c.className = 'chip' + (Number(plan().goalKm) === km ? ' on' : '');
     c.textContent = `${km}`;
     c.setAttribute('aria-label', `${km} km`);
     c.addEventListener('click', () => {
-      cfg.goalKm = km;
+      plan().goalKm = km;
       renderGoal();
       renderSegSummary();
     });
@@ -132,7 +189,8 @@ function renderGoal() {
 function renderSegments() {
   const box = $('segments');
   box.innerHTML = '';
-  cfg.segments.forEach((s, i) => {
+  const segs = plan().segments;
+  segs.forEach((s, i) => {
     const row = document.createElement('div');
     row.className = 'seg-row';
     const n = document.createElement('span');
@@ -152,57 +210,80 @@ function renderSegments() {
     const kmh = mk(s.kmh, 'Velocidade');
     const pace = document.createElement('span');
     pace.className = 'pace';
-    pace.textContent = fmtPace(Number(s.kmh));
+    const paceText = (v) => (mode() === 'run' ? fmtPace(v) : fmtNum(((Number(s.min) || 0) / 60) * v, 1));
+    pace.textContent = paceText(Number(s.kmh));
     const del = document.createElement('button');
     del.className = 'del';
     del.innerHTML = '<svg><use href="#i-x"/></svg>';
     del.setAttribute('aria-label', `Remover trecho ${i + 1}`);
-    del.disabled = cfg.segments.length === 1;
+    del.disabled = segs.length === 1;
     const num = (el) => parseFloat(el.value.replace(',', '.')) || 0;
     min.addEventListener('input', () => {
       s.min = num(min);
+      pace.textContent = paceText(s.kmh);
       renderSegSummary();
     });
     kmh.addEventListener('input', () => {
       s.kmh = num(kmh);
-      pace.textContent = fmtPace(s.kmh);
+      pace.textContent = paceText(s.kmh);
       renderSegSummary();
     });
     del.addEventListener('click', () => {
-      cfg.segments.splice(i, 1);
+      segs.splice(i, 1);
       renderSegments();
     });
     row.append(n, min, kmh, pace, del);
     box.appendChild(row);
   });
+  document.querySelector('.seg-head span:nth-child(4)').textContent = mode() === 'run' ? 'ritmo' : 'km';
   renderSegSummary();
 }
 
 function renderSegSummary() {
-  const mins = totalMinutes(cfg.segments);
-  const km = totalKm(cfg.segments);
-  const last = cfg.segments[cfg.segments.length - 1];
+  const segs = plan().segments;
+  const goal = plan().goalKm;
+  const mins = totalMinutes(segs);
+  const km = totalKm(segs);
+  const last = segs[segs.length - 1];
   let txt = `${fmtKm(mins)} min programados, cerca de ${fmtNum(km, 1)} km.`;
-  if (km < cfg.goalKm - 0.05 && last) txt += ` Depois você segue a ${fmtNum(last.kmh)} km/h até completar ${fmtKm(cfg.goalKm)} km.`;
-  else if (km > cfg.goalKm + 0.05) txt += ` O treino acaba antes, ao chegar em ${fmtKm(cfg.goalKm)} km.`;
+  if (km < goal - 0.05 && last) txt += ` Depois você segue a ${fmtNum(last.kmh)} km/h até completar ${fmtKm(goal)} km.`;
+  else if (km > goal + 0.05) txt += ` O treino acaba antes, ao chegar em ${fmtKm(goal)} km.`;
   $('segSummary').textContent = txt;
-  profileSVG($('profileSetup'), cfg.segments, cfg.goalKm, null);
+  profileSVG($('profileSetup'), segs, goal, null);
 }
 
+function renderSetup() {
+  loadScene(pickScene());
+  runner.setMode(mode());
+  renderModeTabs();
+  renderScenes();
+  renderGoal();
+  renderSegments();
+}
+
+document.querySelectorAll('[data-mode]').forEach((b) =>
+  b.addEventListener('click', () => {
+    if (cfg.mode === b.dataset.mode) return;
+    cfg.mode = b.dataset.mode;
+    cfg.sceneId = null;
+    renderSetup();
+  })
+);
 $('goal').addEventListener('focus', () => $('goal').select());
 $('goal').addEventListener('input', () => {
   sizeGoal();
   const v = parseFloat($('goal').value.replace(',', '.'));
-  if (v > 0 && v <= 200) {
-    cfg.goalKm = v;
+  if (v > 0 && v <= 300) {
+    plan().goalKm = v;
     document.querySelectorAll('#goalChips .chip').forEach((c) => c.classList.toggle('on', Number(c.textContent) === v));
     $('lapInfo').textContent = lapText(v);
     renderSegSummary();
   }
 });
 $('addSeg').addEventListener('click', () => {
-  const last = cfg.segments[cfg.segments.length - 1] || { min: 5, kmh: 8 };
-  cfg.segments.push({ min: last.min, kmh: last.kmh });
+  const segs = plan().segments;
+  const last = segs[segs.length - 1] || DEFAULTS[mode()].segments[0];
+  segs.push({ min: last.min, kmh: last.kmh });
   renderSegments();
 });
 $('beep').checked = cfg.beep !== false;
@@ -211,10 +292,6 @@ $('beep').addEventListener('change', () => (cfg.beep = $('beep').checked));
 const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 $('installHint').hidden = standalone || !isIOS;
-
-renderScenes();
-renderGoal();
-renderSegments();
 
 // ---------- Bipe (aviso curto, sem música) ----------
 let audio = null;
@@ -235,10 +312,14 @@ function beep(freq = 880, dur = 0.12, times = 1) {
 }
 
 // ---------- Fluxo do treino ----------
+let runnerDist = 0;
+
 $('start').addEventListener('click', async () => {
-  cfg.segments = cfg.segments.filter((s) => s.min > 0);
-  if (!cfg.segments.length) cfg.segments = [{ min: 10, kmh: 8 }];
-  if (!(cfg.goalKm > 0)) cfg.goalKm = 5;
+  const p = plan();
+  p.segments = p.segments.filter((s) => s.min > 0);
+  if (!p.segments.length) p.segments = DEFAULTS[mode()].segments.map((s) => ({ ...s }));
+  if (!(p.goalKm > 0)) p.goalKm = current.goalKm;
+  cfg.sceneId = current.id;
   saveLast(cfg);
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
@@ -246,7 +327,7 @@ $('start').addEventListener('click', async () => {
   } catch {}
   keepAwake(true);
 
-  workout = new Workout({ segments: cfg.segments, goalKm: cfg.goalKm, step: 0.5 });
+  workout = new Workout({ segments: p.segments, goalKm: p.goalKm, step: DEFAULTS[mode()].step });
   workout.on('warn', (next) => {
     showToast(`${fmtNum(next.kmh)} km/h`, 'em 5 segundos', 5000);
     beep(660, 0.1, 2);
@@ -259,11 +340,12 @@ $('start').addEventListener('click', async () => {
   workout.on('finish', () => finish(false));
 
   runnerDist = 0;
+  camView = 0;
   $('setup').hidden = true;
   $('hud').hidden = false;
-  $('hGoal').textContent = `de ${fmtKm(cfg.goalKm)} km`;
+  $('hGoal').textContent = `de ${fmtKm(p.goalKm)} km`;
   updateHud();
-  drawMinimap(route.sample(0).pos);
+  drawMinimap(world.route.sample(0).pos);
   countdown();
 });
 
@@ -304,7 +386,7 @@ $('pause').addEventListener('click', () => {
   if (state === 'running') setPaused(true);
   else if (state === 'paused') setPaused(false);
 });
-$('cam').addEventListener('click', () => (camView = (camView + 1) % CAM_VIEWS.length));
+$('cam').addEventListener('click', () => (camView = (camView + 1) % CAM_VIEWS[mode()].length));
 let pausedBeforeConfirm = false;
 $('stop').addEventListener('click', () => {
   pausedBeforeConfirm = state === 'paused';
@@ -325,8 +407,8 @@ $('again').addEventListener('click', () => {
   $('setup').hidden = false;
   setPaused(false);
   state = 'setup';
-  renderSegments();
-  renderGoal();
+  runnerDist = 0;
+  renderSetup();
 });
 
 function finish(early) {
@@ -337,7 +419,9 @@ function finish(early) {
   $('sDist').textContent = fmtNum(workout.distance / 1000, 2);
   $('sTime').textContent = fmtTime(workout.elapsed);
   const avg = workout.elapsed > 0 ? workout.distance / 1000 / (workout.elapsed / 3600) : 0;
-  $('sPace').textContent = fmtPace(avg);
+  $('sPaceLabel').textContent = mode() === 'run' ? 'ritmo médio' : 'média';
+  $('sPace').textContent = mode() === 'run' ? fmtPace(avg) : `${fmtNum(avg)} km/h`;
+  $('sLapsLabel').textContent = current.short || 'voltas';
   $('sLaps').textContent = lapText(workout.distance / 1000);
   $('summary').hidden = false;
 }
@@ -359,12 +443,44 @@ function showToast(big, small, ms) {
   toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
 
+// ---------- Marcos pelo caminho ----------
+function nextLandmark(d) {
+  const lms = world.landmarks || [];
+  if (!lms.length) return null;
+  const lap = world.route.length;
+  const x = ((d % lap) + lap) % lap;
+  let best = null, bestGap = Infinity;
+  for (const lm of lms) {
+    let gap = lm.d - x;
+    if (gap <= 0) gap += lap;
+    if (gap < bestGap) {
+      bestGap = gap;
+      best = lm;
+    }
+  }
+  return { lm: best, gap: bestGap };
+}
+function checkPassed(prev, now) {
+  const lms = world.landmarks || [];
+  if (!lms.length || now <= prev) return;
+  const lap = world.route.length;
+  for (const lm of lms) {
+    const k = Math.floor((now - lm.d) / lap);
+    const crossAt = lm.d + k * lap;
+    if (crossAt > prev && crossAt <= now) {
+      showToast(lm.name, 'passando por', 3000);
+      beep(1320, 0.08);
+    }
+  }
+}
+
 // ---------- Painel ----------
 function updateHud() {
   if (!workout) return;
   const v = workout.speedKmh;
   $('hSpeed').textContent = fmtNum(v);
-  $('hPace').textContent = fmtPace(v);
+  $('hPaceLabel').textContent = mode() === 'run' ? 'ritmo' : 'volta';
+  $('hPace').textContent = mode() === 'run' ? fmtPace(v) : `${Math.floor(workout.distance / world.route.length) + 1}`;
   $('hTime').textContent = fmtTime(workout.elapsed);
   $('hDist').textContent = fmtNum(workout.distance / 1000, 2);
   profileSVG($('profileHud'), workout.segments, workout.goal / 1000, workout.elapsed);
@@ -372,13 +488,17 @@ function updateHud() {
   line.innerHTML = '';
   if (workout.inFreeRun) {
     const left = (workout.goal - workout.distance) / 1000;
-    line.append(`Ritmo livre, faltam `, bold(`${fmtNum(left, 2)} km`));
+    line.append('Ritmo livre, faltam ', bold(`${fmtNum(left, 2)} km`));
   } else {
     const next = workout.nextSegment;
     const adj = workout.offset ? ` (programado ${fmtNum(workout.programmedKmh)})` : '';
     line.append(bold(fmtTime(workout.segRemaining)), ` neste ritmo${adj}`);
-    if (next) line.append(`, depois `, bold(`${fmtNum(next.kmh)} km/h`));
+    if (next) line.append(', depois ', bold(`${fmtNum(next.kmh)} km/h`));
   }
+  const nx = nextLandmark(runnerDist);
+  const el = $('hNext');
+  el.innerHTML = '';
+  if (nx) el.append(bold(nx.lm.name), ` em ${fmtDist(nx.gap)}`);
 }
 function bold(text) {
   const b = document.createElement('b');
@@ -389,16 +509,20 @@ function bold(text) {
 // ---------- Minimapa ----------
 const mm = $('minimap');
 const mctx = mm.getContext('2d');
-const mmPts = world.minimap;
-const xs = mmPts.map((p) => p[0]), zs = mmPts.map((p) => p[1]);
-const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
-const mmScale = 120 / Math.max(maxX - minX, maxZ - minZ);
-const mmX = (x) => 80 + (x - (minX + maxX) / 2) * mmScale;
-const mmY = (z) => 80 + (z - (minZ + maxZ) / 2) * mmScale;
+let mmPts = [], mmX = (x) => x, mmY = (z) => z;
+function prepMinimap() {
+  mmPts = world.minimap;
+  const xs = mmPts.map((p) => p[0]), zs = mmPts.map((p) => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+  const sc = 120 / Math.max(maxX - minX, maxZ - minZ);
+  mmX = (x) => 80 + (x - (minX + maxX) / 2) * sc;
+  mmY = (z) => 80 + (z - (minZ + maxZ) / 2) * sc;
+}
 function drawMinimap(pos) {
   mctx.clearRect(0, 0, 160, 160);
   mctx.lineWidth = 6;
   mctx.lineJoin = 'round';
+  mctx.lineCap = 'round';
   mctx.strokeStyle = 'rgba(239,232,214,0.35)';
   mctx.beginPath();
   mmPts.forEach(([x, z], i) => (i ? mctx.lineTo(mmX(x), mmY(z)) : mctx.moveTo(mmX(x), mmY(z))));
@@ -411,9 +535,7 @@ function drawMinimap(pos) {
 }
 
 // ---------- Laço principal ----------
-let runnerDist = 0;
 const pos = new THREE.Vector3(), tan = new THREE.Vector3(), left = new THREE.Vector3();
-const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 const desired = new THREE.Vector3(), look = new THREE.Vector3();
 let last = performance.now();
 let fpsFrames = 0, fpsTime = 0, lowFps = 0, mmAcc = 0, hudAcc = 0;
@@ -427,7 +549,7 @@ window.__stats = { fps: 0 };
 
 function frame(now) {
   requestAnimationFrame(frame);
-  if (document.visibilityState === 'hidden') {
+  if (document.visibilityState === 'hidden' || !world) {
     last = now;
     return;
   }
@@ -440,9 +562,11 @@ function frame(now) {
     moved = workout.tick(dt);
     speed = workout.speedKmh;
   }
+  const prevDist = runnerDist;
   runnerDist += moved;
+  if (moved > 0) checkPassed(prevDist, runnerDist);
 
-  route.sample(runnerDist, pos, tan);
+  world.route.sample(runnerDist, pos, tan);
   runner.root.position.copy(pos);
   runner.root.rotation.y = Math.atan2(tan.x, tan.z);
   runner.update(rawDt, speed, moved / TIME_SCALE);
@@ -450,14 +574,14 @@ function frame(now) {
   left.set(tan.z, 0, -tan.x).normalize();
   if (state === 'setup') {
     const a = now / 9000;
-    desired.set(pos.x + Math.sin(a) * 6, pos.y + 2.4, pos.z + Math.cos(a) * 6);
+    desired.set(pos.x + Math.sin(a) * 6.5, pos.y + 2.4, pos.z + Math.cos(a) * 6.5);
     look.set(pos.x, 1.1, pos.z);
   } else {
-    const v = CAM_VIEWS[camView];
+    const v = CAM_VIEWS[mode()][camView];
     desired.copy(pos).addScaledVector(tan, -v.back).addScaledVector(left, v.side);
     desired.y += v.up;
     look.copy(pos).addScaledVector(tan, v.ahead);
-    look.y += 1.1;
+    look.y += v.lift ?? 1.1;
   }
   const k = 1 - Math.exp(-rawDt * 5 * Math.max(1, Math.sqrt(TIME_SCALE)));
   if (camPos.lengthSq() === 0) {
@@ -470,7 +594,7 @@ function frame(now) {
   camera.lookAt(camLook);
   if (sky) sky.position.copy(camera.position);
 
-  world.update(now / 1000);
+  world.update(now / 1000, runnerDist);
   renderer.render(scene, camera);
 
   if (state !== 'setup') {
@@ -505,9 +629,19 @@ function frame(now) {
     fpsTime = 0;
   }
 }
+
+renderSetup();
 requestAnimationFrame(frame);
 
-if (SHOW_STATS) window.__dbg = { camera, runner, get workout() { return workout; } };
+if (SHOW_STATS) {
+  window.__dbg = {
+    camera, runner, scene, SCENES,
+    get workout() { return workout; },
+    get world() { return world; },
+    get dist() { return runnerDist; },
+    jump(m) { runnerDist = m; camPos.set(0, 0, 0); },
+  };
+}
 
 // ---------- Offline ----------
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
