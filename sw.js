@@ -1,8 +1,8 @@
 // Guarda o app no aparelho para abrir rápido e funcionar sem internet.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/main.js', 'js/route.js', 'js/runner.js', 'js/workout.js', 'js/wakelock.js',
+  'js/main.js', 'js/profile.js', 'fonts/Geist-Variable.woff2', 'fonts/GeistMono-Variable.woff2', 'js/route.js', 'js/runner.js', 'js/workout.js', 'js/wakelock.js',
   'js/scenes/common.js', 'js/scenes/ibirapuera.js', 'vendor/three.min.js',
   'media/keepawake.mp4', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];

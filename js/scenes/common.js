@@ -41,3 +41,32 @@ export function makeSky(top, bottom) {
   sky.userData.followCamera = true;
   return sky;
 }
+
+// Ruído de valor 2D suave (0..1), determinístico.
+function hash2(x, y) {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+export function noise2(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+// Esfera irregular (copa de árvore): icosaedro com vértices empurrados por ruído.
+export function lumpyGeometry(radius, amount, seed) {
+  const geo = new THREE.IcosahedronGeometry(radius, 1);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const k = hash2(Math.round(v.x * 100) + seed, Math.round(v.y * 100) * 7 + Math.round(v.z * 100) * 13);
+    v.multiplyScalar(1 + (k - 0.5) * 2 * amount);
+    v.y *= v.y < 0 ? 0.7 : 1; // fundo achatado
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
