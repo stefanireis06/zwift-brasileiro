@@ -51,6 +51,20 @@ export class Workout {
     this.finished = false;
     this.listeners = {};
     this._warned = -1;
+    this.samples = [[0, 0]]; // [segundos, metros] a cada 10 m, para os recordes
+  }
+
+  // Menor tempo para cobrir `meters` em qualquer trecho do treino (melhor esforço).
+  bestEffort(meters) {
+    const a = this.samples;
+    if (this.distance < meters - 1) return null;
+    let best = Infinity, i = 0;
+    for (let j = 1; j < a.length; j++) {
+      while (i + 1 < j && a[j][1] - a[i + 1][1] >= meters) i++;
+      const dd = a[j][1] - a[i][1];
+      if (dd >= meters - 1) best = Math.min(best, (a[j][0] - a[i][0]) * (meters / dd));
+    }
+    return best < Infinity ? best : null;
   }
 
   on(evt, fn) {
@@ -92,6 +106,7 @@ export class Workout {
     const meters = (this.speedKmh / 3.6) * dt;
     this.elapsed += dt;
     this.distance += meters;
+    if (this.distance - this.samples[this.samples.length - 1][1] >= 10) this.samples.push([this.elapsed, this.distance]);
 
     if (!this.inFreeRun) {
       const rem = this.segRemaining;
@@ -109,6 +124,7 @@ export class Workout {
 
     if (this.distance >= this.goal) {
       this.distance = this.goal;
+      this.samples.push([this.elapsed, this.distance]);
       this.finished = true;
       this.emit('finish');
     }

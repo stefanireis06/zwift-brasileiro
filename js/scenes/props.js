@@ -1,37 +1,30 @@
 import * as THREE from '../../vendor/three.min.js';
 import { geo, lambert, palmParts } from './corridor.js';
 import { lumpyGeometry } from './common.js';
+import { facadeMat } from './facade.js';
 
 // Objetos repetidos, prontos para os cenários de rota longa.
 const C = (hex) => new THREE.Color(hex);
 const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
 
-// Janelas: textura de faixas que funciona esticada em qualquer prédio
-let winTex = null;
-function windowTexture() {
-  if (winTex) return winTex;
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, 64, 256);
-  g.fillStyle = 'rgba(40,52,58,0.55)';
-  for (let y = 6; y < 256; y += 16) for (let x = 4; x < 64; x += 12) g.fillRect(x, y, 7, 9);
-  winTex = new THREE.CanvasTexture(c);
-  winTex.colorSpace = THREE.SRGBColorSpace;
-  return winTex;
-}
-
-export function buildings({ every = 26, offset = [24, 40], h = [18, 60], w = [14, 26], d = [14, 24], colors, prob = 0.95, skip, sides, salt = 1 }) {
+export function buildings({ every = 26, offset = [24, 40], h = [18, 60], w = [14, 26], d = [14, 24], colors, prob = 0.95, skip, sides, salt = 1, style = 'grid', styles, clearance = 0 }) {
   const box = geo.box();
   const pal = (colors || ['#e8e2d6', '#d8d1c3', '#c9cdd0', '#efe5d2', '#b8bfc4', '#ddd0bb', '#cfd5cf']).map(C);
+  const list = styles || [style];
+  // um InstancedMesh por estilo de fachada, mais caixa-d'água e casa de máquinas no telhado
+  const parts = list.map((st) => ({ geo: box, mat: facadeMat('#ffffff', { style: st, ground: 4.2 }), cap: 160 }));
+  parts.push({ geo: box, mat: lambert('#9a978f'), cap: 220 });
+  const roofPart = parts.length - 1;
   return {
-    every, offset, prob, skip, sides, salt, jitter: 0.2,
-    parts: [{ geo: box, mat: new THREE.MeshLambertMaterial({ map: windowTexture() }), cap: 220 }],
+    every, offset, prob, skip, sides, salt, jitter: 0.2, clearance,
+    parts,
     place(r, add) {
       const hh = h[0] + Math.pow(r(), 1.5) * (h[1] - h[0]);
-      add(0, (r() - 0.5) * 4, 0, 0, w[0] + r() * (w[1] - w[0]), hh, d[0] + r() * (d[1] - d[0]), 0, pick(r, pal));
+      const ww = w[0] + r() * (w[1] - w[0]), dd = d[0] + r() * (d[1] - d[0]);
+      const k = Math.floor(r() * list.length);
+      const dl = (r() - 0.5) * 4;
+      add(k, dl, 0, 0, ww, hh, dd, 0, pick(r, pal));
+      if (r() < 0.75) add(roofPart, dl + (r() - 0.5) * ww * 0.4, hh, (r() - 0.5) * dd * 0.3, ww * 0.3, 2.6 + r() * 2, dd * 0.3);
     },
   };
 }

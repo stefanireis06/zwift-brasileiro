@@ -168,6 +168,49 @@ svg use { pointer-events: none; }
 .primary:active { transform: scale(0.98); }
 .secondary { min-height: 56px; border-radius: var(--pill); background: var(--surface-3); font-weight: 500; }
 
+/* ---------- Semana, sugestões e histórico ---------- */
+.week {
+  width: 100%; margin-top: 24px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px;
+  padding: 16px; border-radius: var(--r-24); background: var(--surface-2); text-align: left; min-height: 72px;
+}
+.week-num { display: flex; align-items: baseline; gap: 4px; font-size: 40px; font-weight: 300; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; }
+.week-num small { font-size: var(--t-14); color: var(--ink-3); letter-spacing: 0; }
+.week-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.week-note { font-size: var(--t-14); color: var(--ink-2); }
+.week-go { min-height: 44px; display: grid; place-items: center; padding: 0 16px; border-radius: var(--pill); background: var(--surface-3); font-size: var(--t-14); font-weight: 500; }
+
+.suggest { margin-top: 24px; display: grid; gap: 8px; }
+.suggest:empty { display: none; }
+.suggest > .label { margin-bottom: 4px; }
+.sug { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border-radius: var(--r-16); background: var(--surface-2); }
+.sug.best { box-shadow: inset 3px 0 0 var(--ipe); }
+.sug .name, .hist-row .name { display: block; font-size: var(--t-16); font-weight: 500; }
+.sug .why, .hist-row .why { display: block; margin-top: 4px; font-size: var(--t-14); color: var(--ink-2); }
+.sug-use { min-height: 44px; padding: 0 16px; border-radius: var(--pill); background: var(--ink); color: #141b15; font-size: var(--t-14); font-weight: 600; }
+.sug-on { font: 500 var(--t-12)/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ipe); padding: 0 8px; }
+
+.back { width: 44px; height: 44px; margin-left: -8px; border-radius: var(--pill); display: grid; place-items: center; color: var(--ink-2); flex: none; }
+.back svg { width: 24px; height: 24px; }
+#history .brand h1 { margin-right: auto; }
+.pr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pr-tile { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--r-24); background: var(--surface-2); min-height: 112px; }
+.pr-tile.empty { background: none; border: 1px dashed var(--line); }
+.pr-val { font-size: 32px; font-weight: 300; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.pr-tile.empty .pr-val { color: var(--ink-3); }
+.pr-sub { font-size: var(--t-12); color: var(--ink-3); line-height: 1.4; }
+.hist-list { display: grid; gap: 8px; }
+.hist-row { display: grid; grid-template-columns: 56px 1fr 44px; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: var(--r-16); background: var(--surface-2); }
+.hist-date { font: 500 var(--t-12)/1.2 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.hist-row .del { width: 44px; height: 44px; border-radius: var(--pill); color: var(--ink-3); display: grid; place-items: center; }
+.hist-row .del svg { width: 20px; height: 20px; }
+
+.pr-note { margin-top: 24px; padding: 16px; border-radius: var(--r-24); background: rgba(242, 200, 75, 0.1); box-shadow: inset 0 0 0 1px rgba(242, 200, 75, 0.35); }
+.pr-note .label { color: var(--ipe); margin-bottom: 8px; }
+.pr-row { margin: 8px 0 0; display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: baseline; }
+.pr-row span { font-size: var(--t-14); color: var(--ink-2); }
+.pr-row b { font-size: var(--t-20); font-weight: 500; font-variant-numeric: tabular-nums; }
+.pr-row small { grid-column: 1 / -1; font-size: var(--t-12); color: var(--ink-3); }
+
 /* ---------- Contagem ---------- */
 .countdown {
   position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none;

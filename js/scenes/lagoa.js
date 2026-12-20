@@ -64,8 +64,8 @@ function spec() {
       trees({ every: 12, offset: [5, 8], sides: [OUT], prob: 0.7, size: [2.6, 4], salt: 14 }),
       lamps({ every: 40, offset: [3.4, 3.4], sides: [OUT], height: 6 }),
       people({ every: 18, offset: [2.2, 3.2], prob: 0.45, sides: [OUT, IN] }),
-      buildings({ every: 26, offset: [38, 46], h: [14, 36], w: [16, 24], d: [16, 22], colors: cityCols, sides: [OUT], skip: clear(OUT) }),
-      buildings({ every: 34, offset: [70, 140], h: [20, 48], colors: cityCols, sides: [OUT], salt: 15 }),
+      buildings({ every: 26, offset: [38, 46], h: [14, 36], w: [16, 24], d: [16, 22], colors: cityCols, sides: [OUT], skip: clear(OUT), styles: ['balcony', 'grid'] }),
+      buildings({ every: 34, offset: [70, 140], h: [20, 48], colors: cityCols, sides: [OUT], salt: 15, styles: ['balcony', 'band'] }),
     ],
     landmarks: [
       { name: 'Parque dos Patins', s: 300, build: (ctx, s) => {

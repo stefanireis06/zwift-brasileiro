@@ -4,6 +4,7 @@ import { Runner } from './runner.js';
 import { Workout, DEFAULTS, loadLast, saveLast, totalMinutes, totalKm, fmtTime, fmtPace, fmtNum } from './workout.js';
 import { keepAwake } from './wakelock.js';
 import { profileSVG } from './profile.js';
+import { loadHistory, addWorkout, recordsOf, weekTotals, recommend, deleteWorkout, PR_DISTANCES } from './history.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -140,16 +141,58 @@ function renderScenes() {
     meta.textContent = s.meta || `volta de ${fmtKm(s.lapKm)} km`;
     txt.append(name, meta);
     b.append(svg, txt, document.createElement('span'));
-    b.addEventListener('click', () => {
-      cfg.sceneId = s.id;
-      plan().goalKm = s.goalKm;
-      loadScene(s);
-      renderScenes();
-      renderGoal();
-      renderSegSummary();
-    });
+    b.addEventListener('click', () => chooseScene(s, true));
     box.appendChild(b);
   }
+}
+
+function chooseScene(s, resetGoal) {
+  cfg.sceneId = s.id;
+  if (resetGoal) plan().goalKm = s.goalKm;
+  loadScene(s);
+  renderScenes();
+  renderGoal();
+  renderSegSummary();
+}
+
+// ---------- Sugestão de rota para a distância ----------
+function renderSuggest() {
+  const box = $('suggest');
+  box.innerHTML = '';
+  const km = Number(plan().goalKm);
+  if (!(km > 0)) return;
+  const top = recommend(scenesFor(mode()), km, loadHistory()).slice(0, 2);
+  const head = document.createElement('p');
+  head.className = 'label';
+  head.textContent = `Rotas para ${fmtKm(km)} km`;
+  box.append(head);
+  top.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'sug' + (i === 0 ? ' best' : '');
+    const t = document.createElement('div');
+    const n = document.createElement('span');
+    n.className = 'name';
+    n.textContent = r.scene.name;
+    const w = document.createElement('span');
+    w.className = 'why';
+    w.textContent = `${r.why}. ${r.note[0].toUpperCase()}${r.note.slice(1)}.`;
+    t.append(n, w);
+    row.append(t);
+    if (current && r.scene.id === current.id) {
+      const tag = document.createElement('span');
+      tag.className = 'sug-on';
+      tag.textContent = 'escolhida';
+      row.append(tag);
+    } else {
+      const b = document.createElement('button');
+      b.className = 'sug-use';
+      b.textContent = 'Usar';
+      b.setAttribute('aria-label', `Usar ${r.scene.name}`);
+      b.addEventListener('click', () => chooseScene(r.scene, false));
+      row.append(b);
+    }
+    box.append(row);
+  });
 }
 
 function lapText(km) {
@@ -184,6 +227,7 @@ function renderGoal() {
     });
     chips.appendChild(c);
   });
+  renderSuggest();
 }
 
 function renderSegments() {
@@ -252,7 +296,20 @@ function renderSegSummary() {
   profileSVG($('profileSetup'), segs, goal, null);
 }
 
+function renderWeek() {
+  const list = loadHistory();
+  const w = weekTotals(list, mode());
+  $('weekKm').textContent = fmtNum(w.km, w.km >= 100 || w.km === 0 ? 0 : 1);
+  const total = list.filter((r) => r.mode === mode()).length;
+  $('weekNote').textContent = !total
+    ? 'Seus treinos e recordes ficam guardados aqui'
+    : w.count
+      ? `${w.count} ${w.count === 1 ? 'treino' : 'treinos'} de ${mode() === 'run' ? 'corrida' : 'bike'}`
+      : `nenhum treino de ${mode() === 'run' ? 'corrida' : 'bike'} esta semana`;
+}
+
 function renderSetup() {
+  renderWeek();
   loadScene(pickScene());
   runner.setMode(mode());
   renderModeTabs();
@@ -278,8 +335,11 @@ $('goal').addEventListener('input', () => {
     document.querySelectorAll('#goalChips .chip').forEach((c) => c.classList.toggle('on', Number(c.textContent) === v));
     $('lapInfo').textContent = lapText(v);
     renderSegSummary();
+    clearTimeout(sugTimer);
+    sugTimer = setTimeout(renderSuggest, 250);
   }
 });
+let sugTimer = 0;
 $('addSeg').addEventListener('click', () => {
   const segs = plan().segments;
   const last = segs[segs.length - 1] || DEFAULTS[mode()].segments[0];
@@ -423,8 +483,157 @@ function finish(early) {
   $('sPace').textContent = mode() === 'run' ? fmtPace(avg) : `${fmtNum(avg)} km/h`;
   $('sLapsLabel').textContent = current.short || 'voltas';
   $('sLaps').textContent = lapText(workout.distance / 1000);
+  const pr = $('sPR');
+  pr.hidden = true;
+  pr.innerHTML = '';
+  if (workout.distance >= 200) {
+    const efforts = {};
+    for (const k of PR_DISTANCES[mode()]) {
+      const t = workout.bestEffort(k * 1000);
+      if (t) efforts[k] = Math.round(t);
+    }
+    const res = addWorkout({
+      id: Date.now().toString(36),
+      date: Date.now(),
+      mode: mode(),
+      sceneId: current.id,
+      scene: current.name,
+      km: Math.round(workout.distance) / 1000,
+      sec: Math.round(workout.elapsed),
+      avg: Math.round(avg * 100) / 100,
+      early: !!early,
+      efforts,
+    });
+    const lines = res.prs.map((p) =>
+      p.kind === 'longest'
+        ? [`Maior distância`, `${fmtNum(p.km, 2)} km`, `antes ${fmtNum(p.old, 2)} km`]
+        : [`${fmtKm(p.km)} km`, fmtTime(p.sec), p.old ? `antes ${fmtTime(p.old)}` : 'primeira marca']
+    );
+    if (lines.length) {
+      const h = document.createElement('p');
+      h.className = 'label';
+      h.textContent = lines.length > 1 ? 'Novos recordes' : 'Novo recorde';
+      pr.append(h);
+      for (const [a, b, c] of lines) {
+        const row = document.createElement('p');
+        row.className = 'pr-row';
+        const x = document.createElement('span');
+        x.textContent = a;
+        const y = document.createElement('b');
+        y.textContent = b;
+        const z = document.createElement('small');
+        z.textContent = c;
+        row.append(x, y, z);
+        pr.append(row);
+      }
+      pr.hidden = false;
+    }
+  }
   $('summary').hidden = false;
 }
+
+// ---------- Tela de histórico ----------
+let histMode = 'run';
+let pendingDel = null;
+const fmtDate = (t) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '').replace(' de ', ' ');
+
+function renderHistory() {
+  document.querySelectorAll('[data-hmode]').forEach((b) => {
+    const on = b.dataset.hmode === histMode;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on);
+  });
+  const list = loadHistory();
+  const rec = recordsOf(list, histMode);
+  const grid = $('prGrid');
+  grid.innerHTML = '';
+  const tile = (label, value, sub) => {
+    const t = document.createElement('div');
+    t.className = 'pr-tile' + (value ? '' : ' empty');
+    const l = document.createElement('span');
+    l.className = 'label';
+    l.textContent = label;
+    const v = document.createElement('span');
+    v.className = 'pr-val';
+    v.textContent = value || '–';
+    const s2 = document.createElement('span');
+    s2.className = 'pr-sub';
+    s2.textContent = sub || 'ainda sem marca';
+    t.append(l, v, s2);
+    grid.append(t);
+  };
+  for (const k of PR_DISTANCES[histMode]) {
+    const e = rec.efforts[k];
+    tile(`${fmtKm(k)} km`, e && fmtTime(e.sec), e && `${fmtDate(e.run.date)}, ${e.run.scene}`);
+  }
+  const L = rec.longest, F = rec.fastest;
+  tile('Maior distância', L && `${fmtNum(L.km, 1)} km`, L && `${fmtDate(L.date)}, ${L.scene}`);
+  tile(histMode === 'run' ? 'Melhor ritmo médio' : 'Maior média', F && (histMode === 'run' ? fmtPace(F.avg) : `${fmtNum(F.avg)} km/h`), F && `${fmtDate(F.date)}, ${fmtNum(F.km, 1)} km`);
+
+  const box = $('histList');
+  box.innerHTML = '';
+  const runs = list.filter((r) => r.mode === histMode).sort((a, b) => b.date - a.date);
+  if (!runs.length) {
+    const p = document.createElement('p');
+    p.className = 'note';
+    p.textContent = histMode === 'run' ? 'Nenhuma corrida ainda. Termine um treino e ele aparece aqui.' : 'Nenhum pedal ainda. Termine um treino e ele aparece aqui.';
+    box.append(p);
+    return;
+  }
+  for (const r of runs) {
+    const row = document.createElement('div');
+    row.className = 'hist-row';
+    const d = document.createElement('span');
+    d.className = 'hist-date';
+    d.textContent = fmtDate(r.date);
+    const mid = document.createElement('div');
+    const n = document.createElement('span');
+    n.className = 'name';
+    n.textContent = `${fmtNum(r.km, 2)} km`;
+    const m = document.createElement('span');
+    m.className = 'why';
+    m.textContent = `${r.scene}, ${fmtTime(r.sec)}, ${histMode === 'run' ? fmtPace(r.avg) + ' /km' : fmtNum(r.avg) + ' km/h'}`;
+    mid.append(n, m);
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.innerHTML = '<svg><use href="#i-x"/></svg>';
+    del.setAttribute('aria-label', `Apagar treino de ${fmtDate(r.date)}`);
+    del.addEventListener('click', () => {
+      pendingDel = r.id;
+      $('delWhat').textContent = `${fmtDate(r.date)}, ${fmtNum(r.km, 2)} km em ${r.scene}`;
+      $('confirmDel').hidden = false;
+    });
+    row.append(d, mid, del);
+    box.append(row);
+  }
+}
+
+$('weekCard').addEventListener('click', () => {
+  histMode = mode();
+  renderHistory();
+  $('setup').hidden = true;
+  $('history').hidden = false;
+  $('history').scrollTop = 0;
+});
+$('histBack').addEventListener('click', () => {
+  $('history').hidden = true;
+  $('setup').hidden = false;
+  renderWeek();
+  renderSuggest();
+});
+document.querySelectorAll('[data-hmode]').forEach((b) =>
+  b.addEventListener('click', () => {
+    histMode = b.dataset.hmode;
+    renderHistory();
+  })
+);
+$('delNo').addEventListener('click', () => ($('confirmDel').hidden = true));
+$('delYes').addEventListener('click', () => {
+  if (pendingDel) deleteWorkout(pendingDel);
+  pendingDel = null;
+  $('confirmDel').hidden = true;
+  renderHistory();
+});
 
 // Se o app for para o segundo plano no meio do treino, pausa.
 document.addEventListener('visibilitychange', () => {

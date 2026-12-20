@@ -10,9 +10,10 @@
   <meta name="theme-color" content="#101611">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="icon" href="icons/icon-192.png">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
   <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/app.css?v=5">
+  <link rel="stylesheet" href="css/app.css?v=6">
   <title>Treino BR</title>
 </head>
 <body>
@@ -32,6 +33,7 @@
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></symbol>
     <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 8.5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 10.5l5-3v9l-5-3"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
   </svg>
 
@@ -46,6 +48,12 @@
         </div>
       </header>
 
+      <button id="weekCard" class="week">
+        <span class="week-num"><span id="weekKm">0</span><small>km</small></span>
+        <span class="week-txt"><span id="weekLabel" class="label">últimos 7 dias</span><span id="weekNote" class="week-note"></span></span>
+        <span class="week-go">Histórico</span>
+      </button>
+
       <div class="block">
         <p class="label">Cenário</p>
         <div id="scenes" class="cards"></div>
@@ -59,6 +67,7 @@
           <span id="lapInfo" class="aside"></span>
         </div>
         <div id="goalChips" class="chips"></div>
+        <div id="suggest" class="suggest" aria-live="polite"></div>
       </div>
 
       <div class="block">
@@ -81,6 +90,28 @@
     </div>
     <div class="dock">
       <button id="start" class="primary">Começar</button>
+    </div>
+  </section>
+
+  <!-- Histórico e recordes -->
+  <section id="history" class="screen" hidden>
+    <div class="sheet">
+      <header class="brand">
+        <button id="histBack" class="back" aria-label="Voltar"><svg><use href="#i-back"/></svg></button>
+        <h1>Histórico</h1>
+        <div class="seg" role="tablist" aria-label="Modo do histórico">
+          <button role="tab" data-hmode="run">Corrida</button>
+          <button role="tab" data-hmode="bike">Bike</button>
+        </div>
+      </header>
+      <div class="block">
+        <p class="label">Recordes</p>
+        <div id="prGrid" class="pr-grid"></div>
+      </div>
+      <div class="block">
+        <p class="label">Treinos</p>
+        <div id="histList" class="hist-list"></div>
+      </div>
     </div>
   </section>
 
@@ -127,6 +158,17 @@
     </div>
   </div>
 
+  <div id="confirmDel" class="modal" hidden>
+    <div class="card">
+      <p>Apagar este treino do histórico?</p>
+      <p id="delWhat" class="note"></p>
+      <div class="actions">
+        <button id="delNo" class="secondary">Manter</button>
+        <button id="delYes" class="primary">Apagar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="summary" class="modal" hidden>
     <div class="card">
       <p class="label" id="sTitle">Treino concluído</p>
@@ -136,10 +178,11 @@
         <div><dt id="sPaceLabel">ritmo médio</dt><dd id="sPace"></dd></div>
         <div><dt id="sLapsLabel">voltas</dt><dd id="sLaps"></dd></div>
       </dl>
+      <div id="sPR" class="pr-note" hidden></div>
       <button id="again" class="primary">Voltar</button>
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=5"></script>
+  <script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>

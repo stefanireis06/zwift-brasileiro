@@ -96,7 +96,8 @@ export function buildCorridor(scene, spec) {
   if (spec.decor) spec.decor(ctx);
 
   // Objetos repetidos, recalculados por janela
-  const streams = (spec.props || []).map((prop) => makeStream(group, axis, prop, spec.seed || 7));
+  const near = nearOtherLeg(axis);
+  const streams = (spec.props || []).map((prop) => makeStream(group, axis, prop, spec.seed || 7, near));
   let lastS = -1e9;
   function refresh(s) {
     if (Math.abs(s - lastS) < 15) return;
@@ -165,7 +166,28 @@ function band(axis, b) {
 
 // Um tipo de objeto repetido. prop = { every, sides, offset:[a,b], prob, parts:[{geo, mat, cap}], place(r, add, ctx) }
 // place chama add(parte, dLat, y, dS, sx, sy, sz, rotY, cor) para cada peça.
-function makeStream(group, axis, prop, seed) {
+// Evita pôr prédio em cima da rota: em curvas fechadas e onde a rota passa perto de si mesma.
+// O raio (clearance) é menor que o recuo do prédio, então trechos retos não são afetados. Amostras do eixo a cada 10 m num grid de 40 m.
+function nearOtherLeg(axis) {
+  const cell = 40, grid = new Map(), p = new THREE.Vector3();
+  for (let s = 0; s < axis.length; s += 10) {
+    axis.at(s, 0, p);
+    const k = `${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`;
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push([p.x, p.z, s]);
+  }
+  return (x, z, sSelf, r) => {
+    const cx = Math.floor(x / cell), cz = Math.floor(z / cell), n = Math.ceil(r / cell);
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+      for (const [px, pz] of grid.get(`${cx + i},${cz + j}`) || []) {
+        if ((px - x) ** 2 + (pz - z) ** 2 < r * r) return true;
+      }
+    }
+    return false;
+  };
+}
+
+function makeStream(group, axis, prop, seed, near) {
   const meshes = prop.parts.map((p) => {
     const m = new THREE.InstancedMesh(p.geo, p.mat, p.cap);
     m.frustumCulled = false;
@@ -189,6 +211,18 @@ function makeStream(group, axis, prop, seed) {
           const s = i * every + (prop.jitter ?? 0.5) * every * r();
           if (prop.skip && prop.skip(s, side)) continue;
           const lat0 = side * (prop.offset[0] + r() * (prop.offset[1] - prop.offset[0]));
+          if (prop.clearance) {
+            // centro do prédio e três pontos da face voltada para a rota
+            axis.at(s, lat0, pos);
+            if (near(pos.x, pos.z, s, prop.clearance)) continue;
+            const face = lat0 - side * 10;
+            let hit = false;
+            for (const ds of [-12, 0, 12]) {
+              axis.at(s + ds, face, pos);
+              if (near(pos.x, pos.z, s, 15)) { hit = true; break; }
+            }
+            if (hit) continue;
+          }
           const heading = axis.heading(s);
           const add = (part, dLat, y, dS, sx, sy, sz, rot = 0, color = null) => {
             const mesh = meshes[part];

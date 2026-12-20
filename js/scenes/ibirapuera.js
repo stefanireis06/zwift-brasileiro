@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.min.js';
+import { facadeMat } from './facade.js';
 import { LoopRoute } from '../route.js';
 import { mulberry32, pointInPolygon, makeSky, noise2, lumpyGeometry } from './common.js';
 
@@ -402,7 +403,7 @@ function makeFountain() {
 // Skyline de São Paulo: prédios altos e finos, tons de concreto e creme, alguns com topo escuro
 function addSkyline(group, rand, cx, cz, r0, r1) {
   const count = 420;
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), count);
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), facadeMat('#ffffff', { style: 'grid' }), count);
   const palette = ['#e6e1d6', '#d4cec2', '#c5c9cc', '#ede3d0', '#b4bbc2', '#d9ccb8', '#a9aca6'].map((c) => new THREE.Color(c));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion();
   for (let i = 0; i < count; i++) {
