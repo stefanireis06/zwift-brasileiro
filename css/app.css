@@ -241,6 +241,10 @@ svg { stroke: currentColor; stroke-width: 1.75; fill: none; stroke-linecap: roun
   .toast { left: 62%; }
 }
 
+@media (min-width: 720px) {
+  .hud-top { right: auto; width: 400px; }
+}
+
 /* ---------- Modais ---------- */
 .modal { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8, 12, 9, 0.5); padding: 24px; }
 .modal .card {
