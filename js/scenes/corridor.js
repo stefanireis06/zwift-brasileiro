@@ -172,7 +172,8 @@ function band(axis, b) {
   g.setIndex(idx);
   g.computeVertexNormals();
   // chão e asfalto ganham uma granulação suave (sem textura própria, perto do nível da via)
-  const grainy = !b.material && !b.map && !b.emissive && !b.transparent && Math.abs(b.y ?? 0) < 0.2 && b.grain !== false;
+  // visual 16-bit: chão liso (a granulação virava ilhas de cor no pixel); só com grain: true
+  const grainy = !b.material && !b.map && !b.emissive && !b.transparent && Math.abs(b.y ?? 0) < 0.2 && b.grain === true;
   if (grainy) {
     const w = Math.abs(b.to - b.from) / 6;
     for (let i = 0; i <= n; i++) {

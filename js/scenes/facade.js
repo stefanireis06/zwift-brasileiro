@@ -22,8 +22,9 @@ function facadeTexture(style) {
   for (let cy = 0; cy < N; cy++) {
     for (let cx = 0; cx < N; cx++) {
       const x = cx * S, y = cy * S;
-      const shade = 34 + rnd() * 22;
-      const glass = `hsl(${195 + rnd() * 20}, ${12 + rnd() * 10}%, ${shade}%)`;
+      // visual 16-bit: vidro num tom só (a variação virava ruído no pixel)
+      rnd(); rnd();
+      const glass = 'hsl(205, 16%, 42%)';
       g.fillStyle = glass;
       if (style === 'band') {
         g.fillRect(x, y + 18, S, 30);
@@ -93,6 +94,9 @@ export function facadeMat(color = '#ffffff', { style = 'grid', cellW = 3.4, cell
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+        // de longe as janelas viram um tom liso da parede: no pixel grosso elas só fariam chiado
+        float fFar = smoothstep( 45.0, 120.0, length( vViewPosition ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * vec3( 0.8, 0.8, 0.86 ), fFar );
         if (vRoof > 0.5) diffuseColor.rgb *= 0.78;
         if (uGround > 0.0 && vY < uGround && vRoof < 0.5) diffuseColor.rgb *= vY < uGround * 0.85 ? 0.42 : 0.9;`
       );

@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.min.js';
+import { textTex } from '../pixel.js';
 import { buildCorridor, waveTexture, lambert, geo } from './corridor.js';
 import { buildings, palms, lamps, people, umbrellas, placeAt, box, mound, M } from './props.js';
 
@@ -188,7 +189,7 @@ function numberSign(n) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(String(n), 64, 70);
-  const t = new THREE.CanvasTexture(c);
+  const t = textTex(new THREE.CanvasTexture(c));
   t.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({ map: t }));
 }

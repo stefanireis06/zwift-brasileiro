@@ -19,7 +19,8 @@ export function installLook() {
   // Terminador macio: a luz direta vira uma rampa curta em vez do cosseno puro
   C.lights_lambert_pars_fragment = C.lights_lambert_pars_fragment.replace(
     'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
-    'float dNL = dot( geometryNormal, directLight.direction );\n\tfloat dotNL = smoothstep( -0.05, 0.55, dNL ) * 0.78 + saturate( dNL ) * 0.22;'
+    // visual 16-bit: luz em três faixas suaves (sombra, meia-luz, luz), sem degradê contínuo
+    'float dNL = dot( geometryNormal, directLight.direction );\n\tfloat dotNL = 0.5 * smoothstep( -0.02, 0.06, dNL ) + 0.3 * smoothstep( 0.28, 0.36, dNL ) + 0.2 * smoothstep( 0.62, 0.7, dNL );'
   );
 
   // Cor final: exposição, saturação, sombras puxando para o azul e luzes para o mel
@@ -29,7 +30,7 @@ export function installLook() {
       color *= toneMappingExposure;
       float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
       color = mix( vec3( l ), color, 1.26 );
-      vec3 cool = vec3( 0.90, 0.95, 1.10 ), warm = vec3( 1.08, 1.01, 0.88 );
+      vec3 cool = vec3( 0.93, 0.87, 1.12 ), warm = vec3( 1.08, 1.01, 0.88 ); // sombra violeta, luz mel
       color *= mix( cool, warm, smoothstep( 0.05, 0.7, l ) );
       color = color / ( 1.0 + max( color - 0.85, 0.0 ) * 0.9 );
       return max( color, 0.0 );
@@ -55,8 +56,9 @@ export function installLook() {
       `{
         vec3 wN = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
         // oclusão: faces viradas para baixo e pé das paredes
-        float ao = mix( 0.62, 1.0, smoothstep( -0.9, 0.35, wN.y ) );
-        ao *= mix( mix( 0.7, 1.0, smoothstep( 0.0, 2.2, vWY ) ), 1.0, smoothstep( 0.6, 0.95, wN.y ) );
+        // (mais leve que antes: no pixel, baixo de copa escuro virava mancha chapada)
+        float ao = mix( 0.8, 1.0, smoothstep( -0.9, 0.35, wN.y ) );
+        ao *= mix( mix( 0.84, 1.0, smoothstep( 0.0, 2.2, vWY ) ), 1.0, smoothstep( 0.6, 0.95, wN.y ) );
         outgoingLight *= ao;
         // contorno: luz de céu nas bordas, mais forte do lado oposto ao sol
         vec3 V = normalize( vViewPosition );
@@ -111,6 +113,7 @@ export function setupShadows(renderer, scene, root) {
   sun.shadow.bias = -0.0008;
   sun.shadow.normalBias = 0.04;
   sun.shadow.radius = 3;
+  sun.shadow.intensity = 0.72; // sombra mais clara, sem buraco escuro debaixo das copas
   if (!sun.target.parent) scene.add(sun.target);
   sun.position.copy(SUN_DIR).multiplyScalar(200);
   sun.userData.dir = sun.position.clone().normalize();

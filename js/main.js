@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.min.js';
+import { PixelPipeline } from './pixel.js';
 import { installLook, setupShadows, followShadow, makePetals, updatePetals, TIME } from './look.js';
 import { SCENES } from './scenes/index.js';
 import { Race } from './race.js';
@@ -31,12 +32,17 @@ renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
+// Visual 16-bit: imagem pequena ampliada, paleta, traço perto e placas nítidas (js/pixel.js).
+// ?px=4 fixa o tamanho do pixel; ?nopx desliga (visual antigo, para comparar).
+const pixel = new PixelPipeline(renderer, { px: Number(params.get('px')) || 0, enabled: !params.has('nopx') });
+
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3500);
 
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
+  pixel.setSize(w, h);
   camera.aspect = w / h;
   camera.fov = w > h ? 55 : 66;
   // Em retrato o painel cobre o alto da tela: desloca a imagem para baixo
@@ -123,6 +129,7 @@ function loadScene(sc) {
   crowd.reset(world, sc);
   prepMinimap();
   camPos.set(0, 0, 0);
+  pixel.markSharp(scene);
 }
 
 const scenesFor = (m) => SCENES.filter((s) => s.mode === m);
@@ -593,6 +600,7 @@ $('start').addEventListener('click', async () => {
   $('hGoal').textContent = `de ${fmtKm(p.goalKm)} km`;
   updateHud();
   drawMinimap(world.route.sample(0).pos);
+  pixel.markSharp(scene);
   countdown();
 });
 
@@ -1105,7 +1113,8 @@ function frame(now) {
   crowd.update(Math.min(rawDt, 0.1), runnerDist);
   race.update(now / 1000, rawDt, runnerDist, workout ? workout.elapsed : 0, state !== 'setup');
   world.update(now / 1000, runnerDist);
-  renderer.render(scene, camera);
+  renderer.info.reset();
+  pixel.render(scene, camera);
 
   if (state !== 'setup') {
     hudAcc += rawDt;
@@ -1126,11 +1135,15 @@ function frame(now) {
   if (fpsTime >= 2) {
     const fps = fpsFrames / fpsTime;
     window.__stats.fps = fps;
-    if (statsEl) statsEl.textContent = `${fps.toFixed(0)} fps · dpr ${pixelRatio} · ${renderer.info.render.calls} draws · ${renderer.info.render.triangles} tris`;
-    if (fps < 45 && pixelRatio > 1) {
+    if (statsEl) statsEl.textContent = `${fps.toFixed(0)} fps · dpr ${pixelRatio} · px ${pixel.pixelSize()} (${pixel.low}) · ${renderer.info.render.calls} draws · ${renderer.info.render.triangles} tris`;
+    if (fps < 45 && (pixel.enabled ? pixel.extra < 2 && !params.has('px') : pixelRatio > 1)) {
       if (++lowFps >= 2) {
-        pixelRatio = Math.max(1, pixelRatio - 0.25);
-        renderer.setPixelRatio(pixelRatio);
+        // no visual 16-bit, pixel um pouco maior alivia o aparelho sem borrar
+        if (pixel.enabled) pixel.extra++;
+        else {
+          pixelRatio = Math.max(1, pixelRatio - 0.25);
+          renderer.setPixelRatio(pixelRatio);
+        }
         resize();
         lowFps = 0;
       }

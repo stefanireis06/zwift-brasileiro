@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.min.js';
+import { textTex } from './pixel.js';
 
 // Clima de prova: pórtico de largada e de chegada, faixa pintada no asfalto, grades com
 // faixas de patrocinadores (marcas fictícias), bandeiras, torcida, placa da etapa,
@@ -17,7 +18,7 @@ const CONFETTI = ['#f2c84b', '#2f9a5e', '#ffffff', '#ff8fb6', '#3a7bd5', '#ef8a4
 const SHIRTS = ['#f2c84b', '#2f9a5e', '#c8352c', '#2f5d8a', '#efe8d6', '#ef8a4a', '#ffffff', '#3a3f39'].map((c) => new THREE.Color(c));
 const SKIN = ['#8a5a3c', '#c99878', '#6b4430', '#e0b48e', '#a8714f'].map((c) => new THREE.Color(c));
 
-function canvasTex(w, h, draw) {
+function canvasTex(w, h, draw, text = true) {
   const cv = document.createElement('canvas');
   cv.width = w;
   cv.height = h;
@@ -25,7 +26,7 @@ function canvasTex(w, h, draw) {
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  return t;
+  return text ? textTex(t) : t;
 }
 const FONT = (wt, px) => `${wt} ${px}px Geist, "Helvetica Neue", system-ui, sans-serif`;
 
@@ -69,7 +70,7 @@ function stripeTex() {
     x.fillRect(0, 0, w, h);
     x.fillStyle = GREEN;
     for (const u of [0.18, 0.5, 0.82]) x.fillRect(u * w - 6, 0, 12, h);
-  });
+  }, false);
 }
 function checkerTex(cols, rows) {
   const t = canvasTex(cols * 16, rows * 16, (x) => {
@@ -77,7 +78,7 @@ function checkerTex(cols, rows) {
       x.fillStyle = (i + j) % 2 ? '#1b1d1c' : '#f4f1e8';
       x.fillRect(i * 16, j * 16, 16, 16);
     }
-  });
+  }, false);
   t.magFilter = THREE.NearestFilter;
   return t;
 }
@@ -133,7 +134,7 @@ function clockTex() {
   cv.height = 80;
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.userData = { cv, last: '' };
+  t.userData = { cv, last: '', text: true };
   return t;
 }
 function drawClock(t, text) {

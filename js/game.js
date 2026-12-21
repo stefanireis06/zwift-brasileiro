@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.min.js';
+import { textTex } from './pixel.js';
 
 // Camada de jogo: flores de ipê pelo caminho, portais a cada km, sequência (combo),
 // XP, níveis e dias seguidos. A esteira não tem volante, então o "controle" é o ritmo:
@@ -133,7 +134,7 @@ function bannerTexture(text, sub) {
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  return t;
+  return textTex(t);
 }
 
 function makeGate() {

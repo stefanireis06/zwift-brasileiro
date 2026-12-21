@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.min.js';
+import { textTex } from '../pixel.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
 import { facadeMat } from './facade.js';
 import { buildings, trees, lamps, people, placeAt, box, M } from './props.js';
@@ -755,7 +756,7 @@ function galeria() {
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   x.fillText('GALERIA DO ROCK', 256, 50);
-  const tex = new THREE.CanvasTexture(cv);
+  const tex = textTex(new THREE.CanvasTexture(cv));
   tex.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6), new THREE.MeshBasicMaterial({ map: tex }));
   sign.position.set(front(0) + 2.2, 4.1, 0);
@@ -792,7 +793,7 @@ function barBrahma() {
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillText('BAR BRAHMA', 256, 50);
-  const tex = new THREE.CanvasTexture(cv);
+  const tex = textTex(new THREE.CanvasTexture(cv));
   tex.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.7), new THREE.MeshBasicMaterial({ map: tex }));
   sign.position.set(9.06, 4.6, 0);

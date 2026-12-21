@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.min.js';
+import { textTex } from '../pixel.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
 import { buildings, trees, lamps, people, shrubs, verge, placeAt, box } from './props.js';
 import { facadeMat } from './facade.js';
@@ -40,6 +41,7 @@ function spec() {
     lane: 1.2,
     palette: { sky: '#79b2df', horizon: '#ece9dc', fog: '#e3e1d4', ground: '#86a45c', sun: '#ffeccb', hemiGround: '#8a9a62' },
     fogNear: 90, fogFar: 1100, ahead: 900,
+    update: (t) => placeCabins(t),
     bands: [
       { from: -2.2, to: 2.2, color: '#b5483a', y: 0.025 },
       { from: 2.2, to: 5, color: '#8fb05f', y: 0.0 },
@@ -71,7 +73,10 @@ function spec() {
       trains(),
     ],
     landmarks: [
+      { name: 'Roda Rico', s: 40, build: (ctx, s) => rodaRico(ctx, s) },
+      { name: 'Estação Villa-Lobos–Jaguaré', s: 110, build: (ctx, s) => estacao(ctx, s) },
       { name: 'Parque Villa-Lobos', s: 160, build: (ctx, s) => placeAt(ctx, villaLobos(), s + 40, -150) },
+      { name: 'Biblioteca Villa-Lobos', s: 218, build: () => {} },
       ...BRIDGES.map(([name, s]) => ({ name, s, build: (ctx) => (s === 1300 ? ponteUSP(ctx, s) : bridge(ctx, s, name)) })),
       { name: 'Jockey Club', s: 4300, build: (ctx, s) => {
         const g = new THREE.Group();
@@ -114,7 +119,7 @@ function plaque(text) {
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   x.fillText(text.toUpperCase(), 512, 52);
-  const t = new THREE.CanvasTexture(cv);
+  const t = textTex(new THREE.CanvasTexture(cv));
   t.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Mesh(new THREE.PlaneGeometry(22, 2.1), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
 }
@@ -192,22 +197,48 @@ function bridge(ctx, s, name = '') {
   placeAt(ctx, g, s, 0);
 }
 
-// Parque Villa-Lobos: gramados grandes, caminhos sinuosos, lago com chafariz, a concha acústica,
-// playground colorido, bosque e o letreiro na entrada. Na margem oeste, ao lado da ciclovia.
+// Texto em canvas para placas (fica nítido por cima do pixel, ver js/pixel.js)
+function signTexture(text, { w = 1024, h = 160, bg = '#2f6a3a', fg = '#f4f0e6', size = 84 } = {}) {
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = h;
+  const c = cv.getContext('2d');
+  c.fillStyle = bg;
+  c.fillRect(0, 0, w, h);
+  c.strokeStyle = fg;
+  c.globalAlpha = 0.5;
+  c.lineWidth = 6;
+  c.strokeRect(10, 10, w - 20, h - 20);
+  c.globalAlpha = 1;
+  c.fillStyle = fg;
+  c.font = `bold ${size}px Geist, sans-serif`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(text, w / 2, h / 2 + 4, w - 60);
+  const tex = textTex(new THREE.CanvasTexture(cv));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Parque Villa-Lobos (o grupo fica a 150 m à direita da ciclovia; x local = para a ciclovia, z = sentido da ida).
+// Gramados grandes, caminhos sinuosos, lago com chafariz, a concha acústica, a Biblioteca Parque Villa-Lobos,
+// quadras, orquidário, playground, bosque com ipês, gente no gramado e o letreiro na entrada.
+// Posições aproximadas: a ordem e o clima do parque, não a planta exata.
 function villaLobos() {
   const g = new THREE.Group();
-  const I4 = new THREE.Matrix4();
+  const I4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3();
   bx(g, 270, 0.1, 280, mat('#86b45a'), -25, 0, 0);
-  // caminhos sinuosos (faixas claras)
-  const path = new THREE.CatmullRomCurve3([[60, 0.14, -130], [20, 0.14, -80], [40, 0.14, -20], [-10, 0.14, 30], [10, 0.14, 90], [-40, 0.14, 130]].map((p) => new THREE.Vector3(...p)));
-  const tube = new THREE.Mesh(new THREE.TubeGeometry(path, 80, 2.2, 4, false), mat('#e3d9c2'));
-  tube.scale.y = 0.05;
-  g.add(tube);
-  const path2 = new THREE.CatmullRomCurve3([[-130, 0.14, -100], [-80, 0.14, -60], [-60, 0.14, 0], [-100, 0.14, 60], [-60, 0.14, 120]].map((p) => new THREE.Vector3(...p)));
-  const tube2 = new THREE.Mesh(new THREE.TubeGeometry(path2, 60, 1.8, 4, false), mat('#e3d9c2'));
-  tube2.scale.y = 0.05;
-  g.add(tube2);
-  // lago com chafariz
+  // caminhos sinuosos (faixas claras) e a ciclovia interna (vermelha)
+  const walk = (pts, r, color) => {
+    const path = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0], 0.14, p[1])));
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(path, 90, r, 4, false), mat(color));
+    tube.scale.y = 0.05;
+    g.add(tube);
+  };
+  walk([[96, -130], [60, -90], [40, -20], [-10, 30], [10, 90], [-40, 130]], 2.2, '#e3d9c2');
+  walk([[-130, -100], [-80, -60], [-60, 0], [-100, 60], [-60, 120]], 1.8, '#e3d9c2');
+  walk([[100, 120], [70, 80], [-20, 70], [-120, 90], [-150, 20], [-130, -80], [-60, -125], [40, -120], [96, -60]], 1.6, '#c0614c');
+  // lago com chafariz e deque
   const lake = new THREE.Mesh(new THREE.CircleGeometry(26, 32).rotateX(-Math.PI / 2), mat('#4f9aae', { emissive: '#0b3a4a', emissiveIntensity: 0.3 }));
   lake.scale.set(1.5, 1, 1);
   lake.position.set(-30, 0.16, -40);
@@ -218,54 +249,237 @@ function villaLobos() {
   jet.rotation.x = Math.PI;
   jet.position.set(-30, 3.6, -40);
   g.add(lake, edge, jet);
-  // concha acústica
+  const wood = mat('#9a7350');
+  bx(g, 14, 0.5, 6, wood, 9, 0, -40);
+  for (const z of [-42.6, -37.4]) bx(g, 14, 0.9, 0.15, wood, 9, 0.5, z);
+  // concha acústica, com o palco e a plateia em degraus no gramado
   const shell = new THREE.Mesh(new THREE.SphereGeometry(14, 24, 12, 0, Math.PI, 0, Math.PI / 2), mat('#f2f0ea', { side: THREE.DoubleSide }));
   shell.rotation.y = -Math.PI / 2;
   shell.scale.set(1, 0.75, 0.8);
   shell.position.set(-110, 0, 40);
   g.add(shell);
   bx(g, 10, 1.2, 26, mat('#d8d0bc'), -104, 0, 40);
-  // playground
+  for (let k = 0; k < 4; k++) {
+    const step = new THREE.Mesh(new THREE.RingGeometry(26 + k * 5, 28 + k * 5, 24, 1, -Math.PI / 2.6, Math.PI / 1.3).rotateX(-Math.PI / 2), mat('#cfc6b0'));
+    step.position.set(-104, 0.2 + k * 0.25, 40);
+    g.add(step);
+  }
+  // Biblioteca Parque Villa-Lobos: bloco baixo e comprido, vidro no térreo, laje branca em balanço e letreiro
+  const lib = new THREE.Group();
+  const white = mat('#f3f0e8'), glass = mat('#6f97a8', { emissive: '#1d3440', emissiveIntensity: 0.25 });
+  bx(lib, 22, 4.2, 44, glass, 0, 0, 0);
+  bx(lib, 22.4, 0.6, 44.4, white, 0, 4.2, 0);
+  bx(lib, 20, 4.4, 40, mat('#d9cdb8'), -1, 4.8, 0);
+  for (let z = -18; z <= 18; z += 1.6) bx(lib, 0.3, 4.4, 0.6, mat('#9a7350'), 9.2, 4.8, z); // brises de madeira
+  bx(lib, 28, 0.7, 52, white, 0, 9.2, 0);
+  for (const z of [-24, -8, 8, 24]) for (const x of [-12, 12]) bx(lib, 0.6, 9.2, 0.6, white, x, 0, z);
+  bx(lib, 6, 0.2, 10, mat('#cfc6b4'), 14, 0, 0); // rampa de entrada
+  const libSign = new THREE.Mesh(new THREE.PlaneGeometry(18, 2.2), new THREE.MeshBasicMaterial({ map: signTexture('BIBLIOTECA VILLA-LOBOS', { bg: '#f3f0e8', fg: '#2f5a3a', size: 70 }) }));
+  libSign.position.set(14.05, 10.6, 0);
+  libSign.rotation.y = Math.PI / 2;
+  bx(lib, 0.3, 2.6, 19, white, 13.8, 9.3, 0);
+  lib.add(libSign);
+  lib.position.set(62, 0, 18);
+  g.add(lib);
+  // quadras de esporte (basquete e tênis), com alambrado
+  const court = (x, z, floor, line) => {
+    bx(g, 18, 0.12, 30, mat(floor), x, 0, z);
+    bx(g, 14, 0.14, 0.3, mat(line), x, 0, z);
+    for (const zz of [-13, 13]) bx(g, 14, 0.14, 0.3, mat(line), x, 0, z + zz);
+    for (const xx of [-7, 7]) bx(g, 0.3, 0.14, 26, mat(line), x + xx, 0, z);
+    const fence = new THREE.MeshLambertMaterial({ color: '#3d4a44', transparent: true, opacity: 0.35 });
+    for (const xx of [-9, 9]) bx(g, 0.1, 3.5, 30, fence, x + xx, 0, z);
+  };
+  court(70, -70, '#3f7fa8', '#f4f0e6');
+  court(70, -102, '#c0614c', '#f4f0e6');
+  for (const z of [-82, -58]) bx(g, 0.2, 3.2, 0.2, mat('#e8e4da'), 70, 0, z);
+  // orquidário: estufa de vidro com telhado em arco
+  const orq = new THREE.Group();
+  bx(orq, 14, 3, 26, new THREE.MeshLambertMaterial({ color: '#cfe6e4', transparent: true, opacity: 0.55, emissive: '#5a8a86', emissiveIntensity: 0.2 }), 0, 0, 0);
+  const vault = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 26, 16, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#d9eeec', transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+  vault.rotation.y = Math.PI / 2;
+  vault.scale.y = 0.55;
+  vault.position.y = 3;
+  orq.add(vault);
+  for (let z = -12; z <= 12; z += 4) bx(orq, 14.2, 0.2, 0.2, mat('#f3f0e8'), 0, 3, z);
+  orq.position.set(30, 0, 105);
+  g.add(orq);
+  // playground colorido
   const cols = ['#e2583e', '#f2c84b', '#4a8ad8', '#5fb05a'];
-  for (let i = 0; i < 6; i++) bx(g, 2.5, 2 + (i % 3), 2.5, mat(cols[i % 4]), 20 + (i % 3) * 5, 0, 60 + Math.floor(i / 3) * 5);
+  bx(g, 20, 0.12, 16, mat('#e8c98e'), 25, 0, 62);
+  for (let i = 0; i < 6; i++) bx(g, 2.5, 2 + (i % 3), 2.5, mat(cols[i % 4]), 20 + (i % 3) * 5, 0, 58 + Math.floor(i / 3) * 6);
   const slide = bx(g, 1.2, 0.2, 6, mat('#e2583e'), 30, 1.6, 72);
   slide.rotation.x = 0.45;
-  // bosque com copas lisas
-  const n = 70;
+  // quiosques
+  for (const [x, z, c] of [[88, -20, '#e2583e'], [-8, 8, '#2f8a7a'], [-70, 100, '#f2c84b']]) {
+    bx(g, 4, 2.8, 4, mat('#f4f2ec'), x, 0, z);
+    bx(g, 5.6, 0.4, 5.6, mat(c), x, 2.8, z);
+  }
+  // bosque: copas lisas, com ipês amarelos e rosas no meio
+  const n = 150;
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.45, 1, 6).translate(0, 0.5, 0), mat('#6a5240'), n);
   const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 10), mat('#ffffff'), n);
-  const greens = ['#4f8a3a', '#5f9a48', '#3f7a32', '#6fa452'];
+  const greens = ['#4f8a3a', '#5f9a48', '#3f7a32', '#6fa452', '#4f8a3a', '#5f9a48', '#f2c84b', '#e88fb4'];
   let seed = 5;
   const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const busy = (x, z) =>
+    Math.hypot((x + 30) / 1.5, z + 40) < 32 || // lago
+    (x > 12 && x < 42 && z > 50 && z < 80) || // playground
+    (x > 46 && x < 84 && z > -10 && z < 46) || // biblioteca
+    (x > 56 && x < 84 && z > -122 && z < -50) || // quadras
+    (x > 18 && x < 42 && z > 88 && z < 122) || // orquidário
+    (x > -140 && x < -70 && z > 10 && z < 74) || // concha
+    x > 96;
   for (let i = 0; i < n; i++) {
     let x, z;
-    do { x = -150 + r() * 220; z = -130 + r() * 260; } while (Math.hypot((x + 30) / 1.5, z + 40) < 32 || (x > 10 && x < 45 && z > 50 && z < 80));
+    do { x = -155 + r() * 250; z = -135 + r() * 270; } while (busy(x, z));
     const k = 3 + r() * 3;
-    trunks.setMatrixAt(i, I4.makeTranslation(x, 0, z).scale(new THREE.Vector3(1, k * 0.9, 1)));
-    crowns.setMatrixAt(i, I4.compose(new THREE.Vector3(x, k * 0.9 + k * 0.6, z), new THREE.Quaternion(), new THREE.Vector3(k, k * 0.8, k)));
-    crowns.setColorAt(i, new THREE.Color(greens[i % 4]));
+    trunks.setMatrixAt(i, I4.makeTranslation(x, 0, z).scale(V.set(1, k * 0.9, 1)));
+    crowns.setMatrixAt(i, I4.compose(V.set(x, k * 0.9 + k * 0.6, z), Q, S.set(k, k * 0.8, k)));
+    crowns.setColorAt(i, new THREE.Color(greens[i % greens.length]));
   }
   g.add(trunks, crowns);
+  // gente no gramado: cangas coloridas e pessoas sentadas ou em pé
+  const blank = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, 0.05, 1.6), mat('#ffffff'), 24);
+  const body = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.28, 0.7, 2, 6).translate(0, 0.63, 0), mat('#ffffff'), 48);
+  const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 8, 6), mat('#ffffff'), 48);
+  const cloth = ['#e2583e', '#f2c84b', '#4a8ad8', '#f4f0e6', '#e88fb4', '#2f8a7a'];
+  const skin = ['#8a5a3c', '#c99878', '#6b4430', '#e0b48e'];
+  let bi = 0, pi = 0;
+  for (let i = 0; i < 24; i++) {
+    let x, z;
+    do { x = -120 + r() * 200; z = -120 + r() * 240; } while (busy(x, z));
+    const a = r() * Math.PI;
+    blank.setMatrixAt(bi, I4.compose(V.set(x, 0.12, z), Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), S.set(1, 1, 1)));
+    blank.setColorAt(bi++, new THREE.Color(cloth[i % cloth.length]));
+    for (let k = 0; k < 2 && pi < 48; k++) {
+      const sit = r() < 0.6;
+      const px = x + (k - 0.5) * 1.1, pz = z + (r() - 0.5);
+      body.setMatrixAt(pi, I4.compose(V.set(px, sit ? -0.35 : 0, pz), Q.identity(), S.set(1, 1, 1)));
+      body.setColorAt(pi, new THREE.Color(cloth[(i + k + 2) % cloth.length]));
+      head.setMatrixAt(pi, I4.makeTranslation(px, sit ? 1.15 : 1.5, pz));
+      head.setColorAt(pi++, new THREE.Color(skin[(i + k) % skin.length]));
+    }
+  }
+  body.count = head.count = pi;
+  g.add(blank, body, head);
   // letreiro na entrada, perto da ciclovia
-  const cv = document.createElement('canvas');
-  cv.width = 1024;
-  cv.height = 160;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#2f6a3a';
-  c.fillRect(0, 0, 1024, 160);
-  c.fillStyle = '#f4f0e6';
-  c.font = 'bold 84px Geist, sans-serif';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.fillText('PARQUE VILLA-LOBOS', 512, 84);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(16, 2.5), new THREE.MeshBasicMaterial({ map: tex }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(16, 2.5), new THREE.MeshBasicMaterial({ map: signTexture('PARQUE VILLA-LOBOS') }));
   sign.position.set(104, 2.6, 0);
   sign.rotation.y = Math.PI / 2;
   bx(g, 0.8, 2, 17, mat('#8a7a62'), 103.6, 0, 0);
   g.add(sign);
   return g;
+}
+
+// Roda Rico, no Parque Cândido Portinari, colado ao Villa-Lobos: roda-gigante de 91 m,
+// estrutura branca, duas pernas em A de cada lado e 42 cabines de vidro. Gira devagar.
+// O plano da roda fica de viés para a ciclovia, para aparecer redonda de longe nas duas mãos.
+const WHEEL = { rim: null, cabins: null, R: 40, hubY: 48 };
+function rodaRico(ctx, s) {
+  const g = new THREE.Group();
+  const { R, hubY } = WHEEL;
+  // sem neblina: a roda é o marco mais alto do caminho e precisa aparecer de longe
+  const white = mat('#f6f4ee', { fog: false }), steel = mat('#d9dde0', { fog: false });
+  // pernas em A (frente e trás da roda)
+  for (const z of [-5, 5]) {
+    for (const x of [-22, 22]) {
+      const len = Math.hypot(x, hubY);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, len, 8), white);
+      leg.position.set(x / 2, hubY / 2, z);
+      leg.rotation.z = Math.atan2(x, hubY);
+      g.add(leg);
+    }
+    bx(g, 26, 1, 1.2, white, 0, 14, z);
+  }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 11, 16).rotateX(Math.PI / 2), steel);
+  hub.position.y = hubY;
+  g.add(hub);
+  // aro duplo, raios em cabos e travessas
+  const rim = new THREE.Group();
+  rim.position.y = hubY;
+  for (const z of [-2.2, 2.2]) {
+    const t = new THREE.Mesh(new THREE.TorusGeometry(R, 1.0, 6, 72), white);
+    t.position.z = z;
+    rim.add(t);
+    const inner = new THREE.Mesh(new THREE.TorusGeometry(R * 0.86, 0.55, 5, 64), white);
+    inner.position.z = z;
+    rim.add(inner);
+  }
+  const spoke = new THREE.CylinderGeometry(0.22, 0.22, R, 4).translate(0, R / 2, 0);
+  for (let i = 0; i < 28; i++) {
+    for (const z of [-2.2, 2.2]) {
+      const m = new THREE.Mesh(spoke, steel);
+      m.rotation.z = (i / 28) * Math.PI * 2;
+      m.position.z = z * 0.6;
+      rim.add(m);
+    }
+  }
+  for (let i = 0; i < 42; i++) {
+    const a = (i / 42) * Math.PI * 2;
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 4.6), white);
+    tie.position.set(Math.cos(a) * R, Math.sin(a) * R, 0);
+    rim.add(tie);
+  }
+  g.add(rim);
+  WHEEL.rim = rim;
+  // cabines: cápsulas de vidro penduradas no aro (atualizadas para ficar sempre de pé)
+  const cab = new THREE.Group();
+  const capsule = new THREE.CapsuleGeometry(1.5, 1.6, 4, 10).rotateX(Math.PI / 2);
+  const cabins = new THREE.InstancedMesh(capsule, mat('#7fb4c8', { emissive: '#24485a', emissiveIntensity: 0.25, fog: false }), 42);
+  const roofs = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.2, 1.5, 0.5, 10), white, 42);
+  cab.add(cabins, roofs);
+  cab.position.y = hubY;
+  g.add(cab);
+  WHEEL.cabins = [cabins, roofs];
+  placeCabins(0);
+  // bilheteria e base
+  bx(g, 30, 0.3, 20, mat('#cfc6b4'), 0, 0, 0);
+  bx(g, 12, 3.5, 6, mat('#e8e2d4'), 0, 0, 11);
+  bx(g, 13, 0.5, 7, mat('#2f6a8a'), 0, 3.5, 11);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.6), new THREE.MeshBasicMaterial({ map: signTexture('RODA RICO', { bg: '#2f6a8a', fg: '#ffffff', w: 640, h: 128, size: 76 }) }));
+  sign.position.set(0, 4.8, 14.6);
+  g.add(sign);
+  placeAt(ctx, g, s, -118);
+  g.rotation.y += 0.9; // de viés para a ciclovia
+  return g;
+}
+function placeCabins(t) {
+  if (!WHEEL.cabins) return;
+  const I4 = new THREE.Matrix4(), V = new THREE.Vector3();
+  const rot = t * ((Math.PI * 2) / 1200); // uma volta a cada 20 min
+  if (WHEEL.rim) WHEEL.rim.rotation.z = rot;
+  for (let i = 0; i < 42; i++) {
+    const a = (i / 42) * Math.PI * 2 + rot;
+    V.set(Math.cos(a) * WHEEL.R, Math.sin(a) * WHEEL.R - 2.6, 0);
+    WHEEL.cabins[0].setMatrixAt(i, I4.makeTranslation(V.x, V.y, V.z));
+    WHEEL.cabins[1].setMatrixAt(i, I4.makeTranslation(V.x, V.y + 2.4, V.z));
+  }
+  WHEEL.cabins[0].instanceMatrix.needsUpdate = WHEEL.cabins[1].instanceMatrix.needsUpdate = true;
+}
+
+// Estação Villa-Lobos–Jaguaré da linha 9 e a passarela que cruza a Marginal até o parque
+function estacao(ctx, s) {
+  const g = new THREE.Group();
+  const white = mat('#ecebe6'), dark = mat('#3b4a52');
+  bx(g, 2.6, 1.0, 60, mat('#bdb6a8'), 0, 0, 0); // plataforma
+  for (let z = -27; z <= 27; z += 9) bx(g, 0.3, 4.2, 0.3, dark, -0.6, 1, z);
+  bx(g, 4.2, 0.35, 62, mat('#2f6a8a'), 0, 5.2, 0); // cobertura
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.1), new THREE.MeshBasicMaterial({ map: signTexture('VILLA-LOBOS–JAGUARÉ', { bg: '#1f3f6a', fg: '#ffffff', w: 768, h: 112, size: 56 }), side: THREE.DoubleSide }));
+  sign.position.set(1.4, 3.8, 0);
+  sign.rotation.y = Math.PI / 2;
+  g.add(sign);
+  // passarela: torre de escada na plataforma, vão sobre a Marginal e rampa no parque
+  bx(g, 4, 8, 5, white, -1, 0, 20);
+  const span = new THREE.Group();
+  bx(span, 36, 0.8, 3.4, white, 0, 0, 0);
+  bx(span, 36, 1.2, 0.15, mat('#9fb4bc'), 0, 0.8, 1.6);
+  bx(span, 36, 1.2, 0.15, mat('#9fb4bc'), 0, 0.8, -1.6);
+  span.position.set(-20.5, 7.2, 20);
+  g.add(span);
+  for (const x of [-12, -27]) bx(g, 1, 7.2, 1, white, x, 0, 20);
+  bx(g, 5, 8, 5, white, -39, 0, 20);
+  placeAt(ctx, g, s, -12.6);
 }
 
 // Ponte Estaiada: mastro em X de 138 m com cabos em leque segurando duas pistas curvas
