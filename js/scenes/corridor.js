@@ -49,7 +49,7 @@ export function buildCorridor(scene, spec) {
   // Rota de corrida: ida pela faixa da esquerda, volta pela outra.
   let route;
   if (spec.closed) {
-    route = new LoopRoute(axis.curve.getSpacedPoints(400).slice(0, -1).map((p) => [p.x, p.z]), L);
+    route = new LoopRoute(axis.curve.getSpacedPoints(400).slice(0, -1).map((p) => [p.x, p.z]), L, true);
   } else {
     const lane = spec.lane ?? 2.5;
     const n = Math.max(60, Math.ceil(L / 25));
@@ -61,7 +61,7 @@ export function buildCorridor(scene, spec) {
       const q = axis.at(L - s, lane);
       back.push([q.x, q.z]);
     }
-    route = new LoopRoute([...out, ...back], 2 * L);
+    route = new LoopRoute([...out, ...back], 2 * L, true);
   }
   const lap = route.length;
 
@@ -129,16 +129,18 @@ export function buildCorridor(scene, spec) {
 // Faixa paralela ao eixo: de `from` a `to` metros para o lado.
 function band(axis, b) {
   const step = b.step || 8;
-  const n = Math.ceil(axis.length / step);
+  // faixa pode cobrir só um trecho da rota: b.s = [início, fim] em metros
+  const s0 = b.s ? Math.max(0, b.s[0]) : 0, s1 = b.s ? Math.min(axis.length, b.s[1]) : axis.length;
+  const n = Math.max(1, Math.ceil((s1 - s0) / step));
   const pos = new Float32Array((n + 1) * 2 * 3);
   const uv = new Float32Array((n + 1) * 2 * 2);
   const idx = [];
   const a = new THREE.Vector3(), c = new THREE.Vector3();
   for (let i = 0; i <= n; i++) {
-    const s = (i / n) * axis.length;
+    const s = s0 + (i / n) * (s1 - s0);
     axis.at(s, b.from, a);
     axis.at(s, b.to, c);
-    pos.set([a.x, b.y ?? 0, a.z, c.x, b.y ?? 0, c.z], i * 6);
+    pos.set([a.x, b.y ?? 0, a.z, c.x, b.yTo ?? b.y ?? 0, c.z], i * 6); // yTo: borda externa em outra altura (encosta)
     const v = s / (b.repeat || 10);
     const u1 = b.repeatX ? (b.to - b.from) / b.repeatX : 1;
     if (b.swapUV) uv.set([v, 0, v, u1], i * 4);
