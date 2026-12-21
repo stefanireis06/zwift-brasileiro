@@ -4,7 +4,11 @@ import * as THREE from '../../vendor/three.min.js';
 // balaústres, colunas, cornijas, frontões, telhados de telha e vidro com caixilhos.
 // Tudo em Lambert (pega a luz e a sombra estilizadas do look.js) e com instâncias onde repete.
 
-export const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+export const mat = (color, extra = {}) => {
+  const m = new THREE.MeshLambertMaterial({ color, ...extra });
+  if (!extra.map) m.defines = { BLOCKS: 1 }; // alvenaria com tons próximos (look.js)
+  return m;
+};
 
 // caixa com a base em y
 export function bx(g, w, h, d, m, x = 0, y = 0, z = 0) {
@@ -82,18 +86,30 @@ export function windowRow(g, { fx, dir = -1, zs, ys, w = 1.4, h = 2.2, glass = '
   const fm = mat(frame);
   const panes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, h, w), gm, n);
   const lint = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.22, w + 0.5), fm, n * (sill ? 2 : 1));
+  const m4 = new THREE.Matrix4();
+  const rot = axis === 'x' ? new THREE.Matrix4().makeRotationY(Math.PI / 2) : new THREE.Matrix4();
+  // profundidade: caixilho, ombreiras e reflexo claro no vidro
+  const deep = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), fm, n * 5);
+  const shine = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, h * 0.34, w * 0.24), mat('#a9c4c8'), n);
+  const unit = (i2, x, y, z, sx, sy, sz) => {
+    m4.makeTranslation(...(axis === 'x' ? [z, y, x] : [x, y, z])).multiply(rot).multiply(new THREE.Matrix4().makeScale(sx, sy, sz));
+    deep.setMatrixAt(i2, m4);
+  };
   const tops = kind === 'arch' ? new THREE.InstancedMesh(new THREE.CylinderGeometry(w / 2, w / 2, 0.12, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI / 2), gm, n) : null;
   const bal = balcony ? new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 0.18, w + 0.9), mat(balconyColor || frame), n) : null;
   const rail = balcony ? new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.95, w + 0.9), mat(balconyColor || frame), n) : null;
-  const m4 = new THREE.Matrix4();
-  const rot = axis === 'x' ? new THREE.Matrix4().makeRotationY(Math.PI / 2) : new THREE.Matrix4();
   const put = (mesh, i, x, y, z) => {
     m4.makeTranslation(...(axis === 'x' ? [z, y, x] : [x, y, z])).multiply(rot);
     mesh.setMatrixAt(i, m4);
   };
-  let i = 0, j = 0;
+  let i = 0, j = 0, dk = 0;
   for (const y of ys) for (const z of zs) {
     put(panes, i, fx + dir * 0.02, y + h / 2, z);
+    put(shine, i, fx + dir * 0.09, y + h * 0.7, z - w * 0.22);
+    unit(dk++, fx + dir * 0.1, y + h / 2, z, 0.14, h, 0.1);
+    unit(dk++, fx + dir * 0.1, y + h * 0.6, z, 0.14, 0.1, w);
+    for (const e of [-1, 1]) unit(dk++, fx + dir * 0.17, y + h / 2, z + e * (w / 2 + 0.1), 0.36, h, 0.22);
+    unit(dk++, fx + dir * 0.2, y + h + (kind === 'arch' ? w / 2 : 0) + 0.3, z, 0.44, 0.34, 0.4);
     if (tops) put(tops, i, fx + dir * 0.02, y + h, z);
     const topY = y + h + (kind === 'arch' ? w / 2 : 0) + 0.12;
     put(lint, j++, fx + dir * 0.12, topY, z);
@@ -104,7 +120,7 @@ export function windowRow(g, { fx, dir = -1, zs, ys, w = 1.4, h = 2.2, glass = '
     }
     i++;
   }
-  g.add(panes, lint);
+  g.add(panes, lint, deep, shine);
   if (tops) g.add(tops);
   if (bal) g.add(bal, rail);
 }

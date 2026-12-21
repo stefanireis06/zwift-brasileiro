@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.min.js';
 
-// Personagem estilizada da Stefani: cabelo escuro ondulado na altura do peito,
+// Personagem estilizada: cabelo escuro ondulado na altura do peito,
 // regata branca, bermuda preta e tênis. Olha para +z.
 const COLORS = {
   skin: '#e2b598',

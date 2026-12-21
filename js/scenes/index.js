@@ -10,7 +10,7 @@ import { PINHEIROS } from './pinheiros.js';
 import { RASTRO } from './rastro.js';
 import { NITEROI } from './niteroi.js';
 
-// Catálogo: 5 cenários de corrida e 6 de bike (lista escolhida pela Stefani).
+// Catálogo: 5 cenários de corrida e 6 de bike.
 export const SCENES = [
   { ...IBIRAPUERA, goalKm: 5, shape: IBIRAPUERA_CONTROL, short: 'voltas no parque' },
   CENTRO,

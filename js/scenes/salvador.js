@@ -1,7 +1,9 @@
 import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
-import { buildings, palms, lamps, people, umbrellas, shrubs, placeAt, box, mound, cristo } from './props.js';
-import { mat, bx, windowRow, hipRoof, gableRoof, tileMat } from './arch.js';
+import { CASAS, PREDIOS_ORLA, igreja } from './marcos2.js';
+import { buildings, palms, lamps, street, umbrellas, shrubs, placeAt, box, mound, cristo } from './props.js';
+import { mat, bx } from './arch.js';
+import { forte, casaIemanja as casaVox, tree, casa, pronto } from './marcos3.js';
 
 // Orla de Salvador: do Porto da Barra, contornando o Farol, pela Av. Oceânica até o Rio Vermelho (5,5 km)
 // e volta. O mar fica sempre à direita na ida; à esquerda, casario colorido e prédios da orla.
@@ -12,6 +14,7 @@ export const SALVADOR = {
   name: 'Orla de Salvador',
   mode: 'run',
   lapKm: 11,
+  hora: 'tarde dourada',
   goalKm: 6,
   short: 'idas e voltas',
   meta: 'Barra ao Rio Vermelho, 11 km ida e volta',
@@ -21,7 +24,7 @@ export const SALVADOR = {
 };
 
 // trecho do Farol fica livre de prédios (o forte ocupa a ponta)
-const clear = (s, side) => (s > 430 && s < 900) || (side < 0 && s < 380) || (s > 5150 && s < 5500 && side < 0);
+const clear = (s, side) => (s > 430 && s < 900) || (side < 0 && s < 380) || (s > 5150 && s < 5500 && side < 0) || (side > 0 && s > 5415);
 
 function spec() {
   return {
@@ -29,24 +32,24 @@ function spec() {
     oneWay: 5500,
     points: AXIS,
     lane: 2.4,
-    palette: { sky: '#4fa8e6', horizon: '#f1ede0', fog: '#ecebe0', ground: '#d8c59c', sun: '#fff1cf', hemiSky: '#fff8e8', hemiGround: '#c9b27e' },
+    palette: { sky: '#3fa2ea', horizon: '#ffeecb', fog: '#f6e6c6', ground: '#d8c59c', sun: '#ffe2a6', hemiSky: '#fff4dc', hemiGround: '#d2b47a' },
+    sunPos: [0.42, 0.72, -0.8], sunGlow: 0.2, night: 0.25,
     fogNear: 120, fogFar: 1000, sunI: 2.2,
     bands: [
       { from: -900, to: -52, color: '#23a3b5', y: -0.25, emissive: '#06404c', emissiveI: 0.4, step: 20 },
       { from: -54, to: -46, color: '#e9f6f2', y: -0.2, step: 20 },
-      { from: -47, to: -8, color: '#efdcae', y: -0.1, step: 20 },
-      { from: -8, to: 6, color: '#d9cbb3', y: 0.02 },
+      { from: -47, to: -8, color: '#efdcae', tex: 'sand', texM: 6, y: -0.1, step: 20 },
+      { from: -8, to: 6, color: '#d9cbb3', tex: 'slab', texM: 5, y: 0.02 },
       { from: -8, to: -7.4, color: '#2b6f8a', y: 0.03 },
-      { from: 6, to: 8.2, color: '#c4513c', y: 0.02 },
-      { from: 8.2, to: 22, color: '#55575a', y: 0.01 },
-      { from: 22, to: 27, color: '#d2c7b2', y: 0.03 },
+      { from: 6, to: 8.2, color: '#c4513c', tex: 'path', texM: 4, y: 0.02 },
+      { from: 8.2, to: 22, color: '#55575a', tex: 'asphalt', texM: 9, y: 0.01 },
+      { from: 22, to: 27, color: '#d2c7b2', tex: 'slab', texM: 5, y: 0.03 },
     ],
     props: [
       palms({ every: 14, offset: [7, 9], sides: [-1], prob: 0.8 }),
       palms({ every: 20, offset: [24, 26], sides: [1], prob: 0.55, salt: 33 }),
       // casario colorido baixo na frente, prédios da orla atrás
-      buildings({ every: 16, offset: [31, 34], h: [7, 14], w: [10, 15], d: [10, 14], sides: [1], skip: clear, clearance: 20,
-        colors: ['#f2c94c', '#f28fa0', '#7fb8d8', '#9ad08a', '#f4a35c', '#efe6d0', '#e8735a', '#5fb3a6'], styles: ['arch', 'balcony'] }),
+      street(CASAS, { key: 'casas', front: 27.4, sides: [1], skip: clear, salt: 45 }),
       buildings({ every: 26, offset: [52, 64], h: [26, 48], w: [18, 26], d: [18, 24], sides: [1], salt: 9, skip: clear, clearance: 30,
         colors: ['#f3ecdc', '#e8e0cc', '#d7e3e6', '#f1e2c4', '#e6d3c8'], styles: ['balcony', 'grid'] }),
       lamps({ every: 34, offset: [6.8, 6.8], sides: [-1], height: 6 }),
@@ -57,7 +60,7 @@ function spec() {
     landmarks: [
       { name: 'Porto da Barra', s: 120, build: (ctx, s) => {
         // Forte de Santa Maria, pequeno, na ponta da praia
-        const g = fort(16, 5, '#f3ead3');
+        const g = pronto(forte({ r: 16, h: 5, seed: 131 }));
         placeAt(ctx, g, s + 160, -62);
         const boat = saveiro('#e8735a');
         placeAt(ctx, boat, s + 40, -120, -0.1);
@@ -65,12 +68,7 @@ function spec() {
         placeAt(ctx, boat2, s - 30, -170, -0.1).rotation.y += 0.8;
       } },
       { name: 'Farol da Barra', s: 650, build: (ctx, s) => {
-        const g = new THREE.Group();
-        g.add(fort(34, 6, '#f6efdc'));
-        const tower = farol();
-        tower.position.set(0, 6, 4);
-        g.add(tower);
-        placeAt(ctx, g, s, -52);
+        placeAt(ctx, pronto(forte({ r: 34, h: 7, farol: true })), s, -52);
       } },
       { name: 'Cristo da Barra', s: 1400, build: (ctx, s) => {
         const hill = mound(38, 14, '#6f9a52', 2, 0.9);
@@ -87,95 +85,13 @@ function spec() {
       { name: 'Morro da Paciência', s: 4300, build: (ctx, s) => {
         const m = mound(120, 46, '#5f8f4a', 2, 0.8);
         placeAt(ctx, m, s, 150, -1);
-        for (let i = 0; i < 9; i++) {
-          const h = box(8, 6 + (i % 3) * 3, 8, lambert(['#f2c94c', '#f28fa0', '#7fb8d8', '#9ad08a', '#f4a35c'][i % 5]));
-          placeAt(ctx, h, s - 60 + i * 14, 70 + (i % 2) * 12, 0);
-        }
+        const cs = CASAS().map((v) => v.mesh(true));
+        for (let i = 0; i < 9; i++) placeAt(ctx, cs[i % cs.length].clone(), s - 60 + i * 14, 72 + (i % 2) * 14, 3 + (i % 3) * 3).rotation.y += Math.PI;
       } },
       { name: 'Casa de Iemanjá', s: 5250, build: (ctx, s) => placeAt(ctx, casaIemanja(), s, -30) },
       { name: 'Largo de Santana', s: 5440, both: false, build: (ctx, s) => placeAt(ctx, largoSantana(), s + 20, 40) },
     ],
   };
-}
-
-// Forte de Santo Antônio da Barra: muralha clara em estrela com baluartes em ponta, cordão de pedra,
-// guaritas cilíndricas com cúpula nas pontas e rampa de entrada
-function fort(r, h, color) {
-  const g = new THREE.Group();
-  const sh = new THREE.Shape();
-  const N = 6;
-  for (let i = 0; i < N * 2; i++) {
-    const a = (i / (N * 2)) * Math.PI * 2;
-    const rr = i % 2 ? r * 0.72 : r * 1.08;
-    i ? sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
-  }
-  sh.closePath();
-  const wall = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2), lambert(color));
-  const cord = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false }).rotateX(-Math.PI / 2).scale(1.03, 1, 1.03).translate(0, h - 1.4, 0), lambert('#d9cdb0'));
-  const parapet = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false }).rotateX(-Math.PI / 2).scale(1, 1, 1).translate(0, h, 0), lambert('#eee6cf'));
-  const yard = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: false }).rotateX(-Math.PI / 2).scale(0.9, 1, 0.9).translate(0, h + 0.05, 0), lambert('#c9bfa8'));
-  g.add(wall, cord, parapet, yard);
-  // guaritas nas pontas dos baluartes
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    const x = Math.cos(a) * r * 1.04, z = Math.sin(a) * r * 1.04;
-    const gt = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.8, 3, 10), lambert('#f6efdc'));
-    gt.position.set(x, h + 1.5, z);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), lambert('#f6efdc'));
-    dome.position.set(x, h + 3, z);
-    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.2, 0.3), lambert('#2a2a2a'));
-    slit.position.set(Math.cos(a) * (r * 1.04 + 1), h + 1.7, Math.sin(a) * (r * 1.04 + 1));
-    g.add(gt, dome, slit);
-  }
-  // casa do faroleiro / museu dentro do forte
-  const house = new THREE.Mesh(new THREE.BoxGeometry(14, 4, 8), lambert('#f6efdc'));
-  house.position.set(-8, h + 2, -6);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4), lambert('#b9573c'));
-  roof.scale.set(15, 2.4, 9);
-  roof.position.set(-8, h + 5.2, -6);
-  g.add(house, roof);
-  return g;
-}
-
-// Farol: torre afunilada em faixas pretas e brancas, com lanterna amarela no alto
-function farol() {
-  // Farol da Barra: torre cônica com faixas pretas e brancas, varanda com guarda-corpo, lanterna de vidro
-  // com montantes e cúpula
-  const g = new THREE.Group();
-  const H = 22, n = 6;
-  for (let i = 0; i < n; i++) {
-    const r0 = 3 - (i / n) * 1.1, r1 = 3 - ((i + 1) / n) * 1.1;
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, H / n, 20), lambert(i % 2 ? '#1f2326' : '#f7f5ee'));
-    seg.position.y = (i + 0.5) * (H / n);
-    g.add(seg);
-  }
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(3, 2.4, 0.6, 20), lambert('#1f2326'));
-  deck.position.y = H + 0.3;
-  g.add(deck);
-  for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * Math.PI * 2;
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1, 0.08), lambert('#1f2326'));
-    p.position.set(Math.cos(a) * 2.9, H + 1.1, Math.sin(a) * 2.9);
-    g.add(p);
-  }
-  const rail = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.06, 4, 24), lambert('#1f2326'));
-  rail.rotation.x = Math.PI / 2;
-  rail.position.y = H + 1.6;
-  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 2.4, 12), lambert('#ffe27a', { emissive: '#f2c84b', emissiveIntensity: 0.8, transparent: true, opacity: 0.85 }));
-  lamp.position.y = H + 1.8;
-  g.add(rail, lamp);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.4, 0.12), lambert('#1f2326'));
-    m.position.set(Math.cos(a) * 1.52, H + 1.8, Math.sin(a) * 1.52);
-    g.add(m);
-  }
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(1.7, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), lambert('#c4513c'));
-  cap.position.y = H + 3;
-  const vane = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.4, 6), lambert('#1f2326'));
-  vane.position.y = H + 5.2;
-  g.add(cap, vane);
-  return g;
 }
 
 // Saveiro: barco de pesca com vela triangular
@@ -198,32 +114,8 @@ function saveiro(color) {
 // nas pedras olhando o mar. Proporções aproximadas. A casa fica de frente para a rua (+x local).
 function casaIemanja() {
   const g = new THREE.Group();
-  const white = mat('#f6f7f4'), blue = mat('#2f6fb8'), blueL = mat('#7fb2e0');
-  bx(g, 22, 0.6, 20, mat('#d8d2c2'), 2, 0, 0); // patamar
-  bx(g, 10, 5.4, 13, white, 0, 0.6, 0);
-  bx(g, 10.3, 0.5, 13.3, blue, 0, 0.6, 0); // barra azul do rodapé
-  bx(g, 10.4, 0.35, 13.4, blue, 0, 5.7, 0); // friso no beiral
-  hipRoof(g, 12.4, 15.4, 3.4, tileMat('#b9573c'), 0, 6, 0);
-  // porta em arco e janelas com moldura azul na frente (+x) e nas laterais
-  bx(g, 0.2, 3, 2.2, mat('#1f4f8f'), 5.05, 0.6, 0);
-  const arc = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.2, 14, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI / 2), mat('#1f4f8f'));
-  arc.position.set(5.05, 3.6, 0);
-  g.add(arc);
-  windowRow(g, { fx: 5, dir: 1, zs: [-4, 4], ys: [2], w: 1.5, h: 1.8, frame: '#2f6fb8', glass: '#1d2c3a' });
-  windowRow(g, { fx: 6.5, dir: 1, zs: [-2.5, 2.5], ys: [2], w: 1.5, h: 1.8, frame: '#2f6fb8', glass: '#1d2c3a', axis: 'x' });
-  windowRow(g, { fx: -6.5, dir: -1, zs: [-2.5, 2.5], ys: [2], w: 1.5, h: 1.8, frame: '#2f6fb8', glass: '#1d2c3a', axis: 'x' });
-  // letreiro e varandinha
-  bx(g, 0.15, 0.8, 5, blueL, 5.1, 4.4, 0);
-  bx(g, 3, 0.15, 13, white, 6.5, 0.6, 0);
-  for (let i = 0; i < 14; i++) bx(g, 0.08, 1, 0.08, blue, 8, 0.75, -6.3 + i * 0.97);
-  bx(g, 0.12, 0.1, 13, blue, 8, 1.75, 0);
-  // flores de oferenda na porta
-  const fl = ['#ffffff', '#7fb2e0', '#f2c84b', '#e88fb0'];
-  for (let i = 0; i < 10; i++) {
-    const f = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 5), mat(fl[i % 4]));
-    f.position.set(6 + (i % 2) * 0.5, 0.95, -2 + i * 0.4);
-    g.add(f);
-  }
+  const white = mat('#f6f7f4'), blue = mat('#2f6fb8'), fl = ['#ffffff', '#7fb2e0', '#f2c84b', '#e88fb0'];
+  g.add(pronto(casaVox()));
   // pedras e a sereia, entre a casa e o mar (-x)
   const rock = mound(9, 3.4, '#5e5850', 1, 0.9);
   rock.position.set(-14, 0, 6);
@@ -325,58 +217,13 @@ function largoSantana() {
   const white = mat('#f6f2e8'), ochre = mat('#d9a441'), dark = mat('#4a3a2c');
   // praça
   bx(g, 30, 0.2, 46, mat('#d6cbb4'), -2, 0, 0);
-  // igreja: nave, frontispício, torre
-  const CX = 20;
-  bx(g, 16, 11, 26, white, CX + 13, 0, 0);
-  gableRoof(g, 16, 26, 4.5, tileMat('#b9573c'), CX + 13, 11, 0);
-  bx(g, 1.2, 15, 17, white, CX + 4.4, 0, 0); // frontispício
-  for (const z of [-8, 8]) bx(g, 1.5, 15, 1.2, ochre, CX + 3.9, 0, z); // cunhais
-  bx(g, 1.7, 0.7, 18, ochre, CX + 3.8, 10.5, 0); // cornija
-  // frontão de volutas: miolo e volutas laterais
-  const fr = new THREE.Shape();
-  fr.moveTo(-8, 0);
-  fr.quadraticCurveTo(-7, 3, -3.5, 3.4);
-  fr.quadraticCurveTo(-1.6, 3.5, -1.4, 5.4);
-  fr.lineTo(1.4, 5.4);
-  fr.quadraticCurveTo(1.6, 3.5, 3.5, 3.4);
-  fr.quadraticCurveTo(7, 3, 8, 0);
-  fr.closePath();
-  const front = new THREE.Mesh(new THREE.ExtrudeGeometry(fr, { depth: 1.1, bevelEnabled: false }), white);
-  front.rotation.y = -Math.PI / 2;
-  front.position.set(CX + 4.4, 11.2, 0);
-  g.add(front);
-  const cross = bx(g, 0.25, 2, 0.25, ochre, CX + 3.9, 16.6, 0);
-  bx(g, 0.25, 0.25, 1.2, ochre, CX + 3.9, 17.7, 0);
-  // portas e janelas do coro
-  windowRow(g, { fx: CX + 3.8, dir: -1, zs: [0], ys: [0], w: 2.6, h: 4.2, kind: 'arch', frame: '#d9a441', glass: '#5a3a26', sill: false });
-  windowRow(g, { fx: CX + 3.8, dir: -1, zs: [-4.5, 4.5], ys: [0], w: 1.6, h: 3.2, kind: 'arch', frame: '#d9a441', glass: '#5a3a26', sill: false });
-  windowRow(g, { fx: CX + 3.8, dir: -1, zs: [-4.5, 0, 4.5], ys: [6.6], w: 1.3, h: 2.2, kind: 'arch', frame: '#d9a441', glass: '#2c3a40' });
-  const rose = new THREE.Mesh(new THREE.CircleGeometry(0.9, 16), mat('#2c3a40'));
-  rose.rotation.y = -Math.PI / 2;
-  rose.position.set(CX + 3.75, 13.3, 0);
-  g.add(rose);
-  // torre sineira ao lado (z +), com sineira em arco e cobertura piramidal de azulejo
-  const TZ = 11.5;
-  bx(g, 5, 19, 5, white, CX + 6.5, 0, TZ);
-  for (const dz of [-2.4, 2.4]) bx(g, 5.3, 19, 0.6, ochre, CX + 6.5, 0, TZ + dz);
-  bx(g, 5.8, 0.6, 5.8, ochre, CX + 6.5, 14, TZ);
-  windowRow(g, { fx: CX + 3.95, dir: -1, zs: [TZ], ys: [15.2], w: 1.8, h: 2, kind: 'arch', frame: '#d9a441', glass: '#1d1612', sill: false });
-  bx(g, 5.8, 0.6, 5.8, ochre, CX + 6.5, 19, TZ);
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(3.6, 5.5, 4).rotateY(Math.PI / 4), mat('#3f7fb8', { emissive: '#163a5a', emissiveIntensity: 0.25 }));
-  spire.position.set(CX + 6.5, 22.4, TZ);
-  g.add(spire);
-  bx(g, 0.2, 1.6, 0.2, ochre, CX + 6.5, 25.1, TZ);
-  // escadaria
-  for (let i = 0; i < 3; i++) bx(g, 1, 0.25 * (i + 1), 10, mat('#cfc6b2'), CX + 3.3 - i, 0, 0);
+  // igreja de cunhais ocre, com uma torre (frente em -x local)
+  const ig = pronto(igreja({ torres: 1, W: 14, D: 26, trim: '#dba648', cob: ['#5f93b8', '#74a6c6', '#4f82a8'] }));
+  ig.position.set(24, 0, 0);
+  ig.rotation.y = Math.PI;
+  g.add(ig);
   // amendoeiras na praça
-  for (const [x, z] of [[-8, -16], [-8, 16], [4, -18], [4, 18], [-14, 0]]) {
-    bx(g, 0.5, 3.6, 0.5, mat('#6a5240'), x, 0, z);
-    for (let k = 0; k < 3; k++) {
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(3.6 - k * 0.9, 3.9 - k * 0.9, 0.9, 10), mat(k ? '#5d9a44' : '#4c8a3a'));
-      c.position.set(x, 3.8 + k * 0.9, z);
-      g.add(c);
-    }
-  }
+  [[-13, -20], [-13, 20], [8, -17], [8, 17]].forEach(([x, z], i) => { const t = tree(60 + i, 4.6, 3.6).mesh(true); t.position.set(x, 0, z); g.add(t); });
   // tabuleiros de acarajé com guarda-sol e baianas de branco
   for (const [x, z, col] of [[-12, -8, '#e8735a'], [-12, 9, '#f2c84b']]) {
     bx(g, 2.4, 0.9, 1.4, mat('#a87b4f'), x, 0, z);
@@ -395,14 +242,12 @@ function largoSantana() {
     g.add(um, skirt, body, head, turban);
   }
   // sobrados coloridos nas laterais do largo, com janelas e telhado de telha
-  const cols = ['#f2c94c', '#f28fa0', '#7fb8d8', '#9ad08a', '#f4a35c', '#c9a0dc'];
+  const cols = [['#f2c94c', '#3f6f8a'], ['#f28fa0', '#4f7a6a'], ['#7fb8d8', '#f4eedd'], ['#9ad08a', '#3f5f7a'], ['#f4a35c', '#3f6a5a'], ['#c9a0dc', '#5a4a6a']];
   for (let i = 0; i < 6; i++) {
-    const side = i < 3 ? -1 : 1, j = i % 3;
-    const z = side * 30, x = -6 + j * 9;
-    const h = 7 + (j % 2) * 3.4;
-    bx(g, 8.6, h, 9, mat(cols[i]), x, 0, z);
-    hipRoof(g, 9.4, 9.8, 2, tileMat('#b9573c'), x, h, z);
-    windowRow(g, { fx: z - side * 4.5, dir: -side, zs: [x - 2.4, x, x + 2.4], ys: h > 9 ? [1, 4.6] : [1, 4.2], w: 1.2, h: 2, frame: '#ffffff', glass: '#2c3a40', axis: 'x' });
+    const side = i < 3 ? -1 : 1, c = pronto(casa({ W: 9, D: 9, c: cols[i][0], shut: cols[i][1], floors: 2 + (i % 2), cap: i % 2 ? 'plati' : 'tile', seed: 140 + i }));
+    c.position.set(-6 + (i % 3) * 9.2, 0, side * 26);
+    c.rotation.y = i % 3 ? side * Math.PI / 2 : Math.PI; // a primeira casa olha para a rua
+    g.add(c);
   }
   return g;
 }

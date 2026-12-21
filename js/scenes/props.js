@@ -1,8 +1,10 @@
 import * as THREE from '../../vendor/three.min.js';
 import { swayMaterial } from '../look.js';
 import { geo, lambert, palmParts } from './corridor.js';
-import { lumpyGeometry } from './common.js';
+import { lumpyGeometry, noise2 } from './common.js';
 import { facadeMat } from './facade.js';
+import { tuftGeo } from './plants.js';
+import { voxMat, signMat, lamp as voxLamp, lampModern } from './vox.js';
 
 // Objetos repetidos, prontos para os cenários de rota longa.
 const C = (hex) => new THREE.Color(hex);
@@ -31,14 +33,55 @@ export function buildings({ every = 26, offset = [24, 40], h = [18, 60], w = [14
   };
 }
 
+// Copa em tufinhos perto da câmera; de longe, a copa simples
+const tuft = (seed, cap, sway, n, k0) => ({
+  geo: tuftGeo(seed, n, k0), mat: swayMaterial(lambert('#ffffff', { vertexColors: true }), sway), cap,
+  far: { geo: lumpyGeometry(0.5, 0.2, seed), mat: swayMaterial(lambert('#f0f0f0'), sway) },
+});
+
+// Fileira de prédios encostados na calçada, com fachada detalhada perto e simples longe.
+// protos: lista de construções do vox.js. front: metros do eixo até a fachada.
+const PROTO = new Map();
+export function street(protos, { front = 12.5, every, skip, sides, salt = 50, prob = 1, reach = 115, key, loose = false }) {
+  if (!PROTO.has(key)) PROTO.set(key, protos().map((v) => ({ near: v.geo(false), far: v.far.geo(false), sign: v.signGeo(), w: v.w, d: v.d })));
+  const list = PROTO.get(key), n = list.length;
+  const step = every || Math.max(...list.map((p) => p.w)) + 0.4;
+  const parts = list.map((p) => ({ geo: p.near, mat: voxMat(), cap: 24, far: { geo: p.far, mat: voxMat(), cap: 90 } }));
+  const signAt = list.map((p) => (p.sign ? parts.push({ geo: p.sign, mat: signMat(), cap: 24, far: { geo: null } }) - 1 : -1));
+  let last = -1;
+  return {
+    every: step, offset: [front, front], sides, salt, skip, prob, jitter: 0, row: !loose, depth: Math.max(...list.map((p) => p.d)), reach, reachBack: 40, parts,
+    place(r, add, { turn }) {
+      let k = Math.floor(r() * n);
+      if (k === last) k = (k + 1) % n; // vizinhos nunca iguais
+      last = k;
+      const rot = turn ? Math.PI : 0, sz = step / (list[k].w + 0.2);
+      add(k, 0, 0, 0, 1, 1, sz > 1.25 ? 1 : sz, rot);
+      if (signAt[k] >= 0) add(signAt[k], 0, 0, 0, 1, 1, sz > 1.25 ? 1 : sz, rot);
+    },
+  };
+}
+
+// Peças soltas do vox.js repetidas ao longo da via (banco, mesinhas, floreira).
+// face: true vira a frente da peça para o caminho.
+export function pieces(protos, { every, offset, sides, salt = 61, prob = 1, skip, reach = 90, face = true, key }) {
+  if (!PROTO.has(key)) PROTO.set(key, protos().map((v) => ({ geo: v.geo(), sign: v.signGeo() })));
+  const list = PROTO.get(key);
+  return {
+    every, offset, sides, salt, prob, skip, jitter: 0.3, reach,
+    parts: list.map((p) => ({ geo: p.geo, mat: voxMat(), cap: 24, far: { geo: null } })),
+    place(r, add, { turn }) { add(Math.floor(r() * list.length), 0, 0, 0, 1, 1, 1, face && turn ? Math.PI : 0); },
+  };
+}
+
 export function trees({ every = 10, offset = [6, 30], prob = 0.75, colors, size = [2.4, 4.6], trunk = [2.5, 5], skip, sides, salt = 2, cap = 600 }) {
   const pal = (colors || ['#4f8040', '#5d8f47', '#6b9c50', '#467436', '#7aa75a', '#58833f']).map(C);
   return {
-    every, offset, prob, skip, sides, salt,
+    every, offset, prob, skip, sides, salt, alley: 15, reach: 90,
     parts: [
-      { geo: geo.cyl(5), mat: lambert('#5b4636'), cap },
-      { geo: lumpyGeometry(0.5, 0.16, 3), mat: swayMaterial(lambert('#ffffff', {}), 0.035), cap: cap * 3 },
-      { geo: lumpyGeometry(0.5, 0.22, 11), mat: swayMaterial(lambert('#ffffff', {}), 0.02), cap },
+      { geo: geo.cyl(5), mat: lambert('#6b5140'), cap },
+      tuft(3, cap * 3, 0.035),
+      tuft(11, cap, 0.02, 34),
       { geo: geo.ball(0), mat: lambert('#ffffff', { emissive: '#3a2a10', emissiveIntensity: 0.25 }), cap: cap * 2 },
     ],
     // Três silhuetas (copa redonda em camadas, copa alta e estreita, copa larga de guarda-chuva),
@@ -79,7 +122,7 @@ export function trees({ every = 10, offset = [6, 30], prob = 0.75, colors, size 
 
 export function palms({ every = 18, offset = [8, 10], prob = 0.9, height = [7, 11], skip, sides, salt = 3, cap = 200, straight = false }) {
   return {
-    every, offset, prob, skip, sides, salt,
+    every, offset, prob, skip, sides, salt, alley: 15,
     parts: palmParts(cap),
     place(r, add) {
       const h = height[0] + r() * (height[1] - height[0]);
@@ -90,16 +133,16 @@ export function palms({ every = 18, offset = [8, 10], prob = 0.9, height = [7, 1
   };
 }
 
-export function lamps({ every = 40, offset = [4, 4], sides = [1], salt = 4, color = '#2f3631', height = 5, skip }) {
+const LAMP = {};
+export function lamps({ every = 40, offset = [4, 4], sides = [1], salt = 4, height = 5, skip, model = 'modern' }) {
+  LAMP[model] = LAMP[model] || (model === 'classic' ? voxLamp() : lampModern()).geo();
+  const k = height / 5;
   return {
-    every, offset, sides, salt, jitter: 0, skip,
-    parts: [
-      { geo: geo.cyl(5), mat: lambert(color), cap: 80 },
-      { geo: geo.ball(0), mat: lambert('#fff5dc', { emissive: '#ffe9b8', emissiveIntensity: 0.3 }), cap: 80 },
-    ],
-    place(r, add) {
-      add(0, 0, 0, 0, 0.16, height, 0.16);
-      add(1, 0, height, 0, 0.5, 0.5, 0.5);
+    every, offset, sides, salt, jitter: 0, skip, alley: 15, reach: 260,
+    parts: [{ geo: LAMP[model], mat: voxMat(), cap: 80 }],
+    place(r, add, { side }) {
+      // o braço da luminária moderna aponta para o caminho
+      add(0, 0, 0, 0, k, k, k, model === 'classic' ? 0 : side > 0 ? -Math.PI / 2 : Math.PI / 2);
     },
   };
 }
@@ -143,10 +186,10 @@ export function umbrellas({ every = 9, offset = [18, 50], prob = 0.6, salt = 6, 
 export function shrubs({ every = 5, offset = [4.5, 6], prob = 0.7, colors = ['#6f8fd6', '#9b8ad8', '#d8a0c8', '#7fa7e0'], salt = 7, sides, size = [0.8, 1.4] }) {
   const pal = colors.map(C);
   return {
-    every, offset, prob, salt, sides,
+    every, offset, prob, salt, sides, alley: 5,
     parts: [
-      { geo: lumpyGeometry(0.5, 0.2, 9), mat: lambert('#4f7a3a', {}), cap: 400 },
-      { geo: geo.ball(1), mat: lambert('#ffffff', { flatShading: true }), cap: 800 },
+      { geo: tuftGeo(9, 26), mat: lambert('#5f8f44', { vertexColors: true }), cap: 400, far: { geo: lumpyGeometry(0.5, 0.2, 9), mat: lambert('#4f7a3a') } },
+      { geo: tuftGeo(5, 16), mat: lambert('#ffffff', { vertexColors: true }), cap: 800, far: { geo: geo.ball(1), mat: lambert('#ffffff', { flatShading: true }) } },
     ],
     place(r, add) {
       const s = size[0] + r() * (size[1] - size[0]);
@@ -158,14 +201,14 @@ export function shrubs({ every = 5, offset = [4.5, 6], prob = 0.7, colors = ['#6
 }
 
 // Mata densa: copas altas e escuras, embaúbas prateadas e samambaiaçus
-export function forest({ every = 6, offset = [5, 40], prob = 0.95, salt = 8, sides, cap = 900 }) {
-  const greens = ['#2f5a2c', '#3b6b33', '#477a3a', '#2a4f29', '#56873f'].map(C);
+export function forest({ every = 6, offset = [5, 40], prob = 0.95, salt = 8, sides, cap = 900, skip }) {
+  const greens = ['#477f38', '#568f40', '#66a04a', '#3f7434', '#78ac52'].map(C);
   const embauba = C('#a9b8a2');
   return {
-    every, offset, prob, salt, sides,
+    every, offset, prob, salt, sides, skip, reach: 48,
     parts: [
-      { geo: geo.cyl(5), mat: lambert('#4a3b2e'), cap },
-      { geo: lumpyGeometry(0.5, 0.2, 11), mat: swayMaterial(lambert('#ffffff', {}), 0.03), cap: cap * 2 },
+      { geo: geo.cyl(5), mat: lambert('#6a5240'), cap },
+      { ...tuft(11, cap * 2, 0.03, 96, 0.68) },
       { geo: new THREE.ConeGeometry(0.5, 0.4, 7, 1, true).rotateX(Math.PI).translate(0, 0.2, 0), mat: lambert('#3f6a30', { flatShading: true, side: THREE.DoubleSide }), cap },
     ],
     place(r, add, { lat }) {
@@ -210,33 +253,41 @@ export function box(w, h, d, mat, x = 0, y = 0, z = 0) {
   return m;
 }
 
-// Morro arredondado (Pão de Açúcar, Dois Irmãos, serra)
-export function mound(r, h, color, detail = 2, squash = 1) {
-  const g = new THREE.IcosahedronGeometry(1, detail);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    let y = p.getY(i);
-    if (y < 0) y = 0;
-    p.setXYZ(i, p.getX(i) * r, y * h, p.getZ(i) * r * squash);
-  }
-  g.computeVertexNormals();
-  const m = new THREE.Mesh(g, lambert(color, { flatShading: true }));
+// Montanha distante: sem a neblina do primeiro plano, já com a cor do ar misturada
+export function longe(m, ar, k = 0.5) {
+  m.traverse((o) => { if (o.material) { o.material.fog = false; if (o.material.color && (!o.material.vertexColors || o.userData.morro)) { o.material.color.lerp(C(ar), k); o.material.emissive = o.material.color.clone(); o.material.emissiveIntensity = 0.28; } else if (o.material.emissive) { o.material.emissive = C(ar); o.material.emissiveIntensity = 0.42; } } });
   return m;
 }
 
-// Cristo Redentor estilizado (silhueta em cruz), para o alto do Corcovado
-export function cristo(scale = 1) {
-  const g = new THREE.Group();
-  const mat = lambert('#e8e4da', { emissive: '#4a463e', emissiveIntensity: 0.2 });
-  g.add(box(3, 22, 3, mat, 0, 6));
-  g.add(box(28, 3, 3, mat, 0, 22));
-  g.add(box(4, 6, 4, mat, 0, 0));
-  const head = new THREE.Mesh(new THREE.SphereGeometry(2, 8, 6), mat);
-  head.position.y = 30;
-  g.add(head);
-  g.scale.setScalar(scale);
-  return g;
+// Morro arredondado (Pão de Açúcar, Dois Irmãos, serra)
+export function mound(r, h, color, detail = 2, squash = 1) {
+  // morro grande: dobras de relevo e copas miúdas de tons próximos; pedra pequena continua simples
+  const big = r === 1 ? false : Math.min(r, h * 2) > 90;
+  const g = new THREE.IcosahedronGeometry(1, big ? 13 : detail);
+  const p = g.attributes.position, sd = r * 0.013 + h * 0.007;
+  const col = big ? new Float32Array(p.count * 3) : null;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (y < 0) y = 0;
+    if (big) {
+      const a = Math.atan2(z, x), fold = Math.sin(a * 5 + sd * 9 + y * 2) * 0.06 + Math.sin(a * 11 + sd * 4 - y * 3) * 0.035, bump = (noise2(x * 13 + sd * 7, z * 13 + y * 9) - 0.5) * 0.05;
+      const k = 1 + fold * (1 - y * 0.6) + bump;
+      x *= k; z *= k; y *= 1 + bump * 0.8 + fold * 0.4;
+    }
+    p.setXYZ(i, x * r, y * h, z * r * squash);
+  }
+  if (big) for (let f = 0; f < p.count; f += 3) {
+    const n = noise2(p.getX(f) * 0.031 + sd, p.getZ(f) * 0.031 + p.getY(f) * 0.05), c = 0.9 + n * 0.2;
+    for (let q = 0; q < 3; q++) col.set([c, c, c * 0.97], (f + q) * 3);
+  }
+  if (big) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, lambert(color, { flatShading: true, vertexColors: big }));
+  if (big) m.userData.morro = true;
+  return m;
 }
+
+export { cristoVox as cristo } from './marcos2.js';
 
 // Junta geometrias indexadas numa só (folhas, tufos)
 function mergeIndexed(list) {
@@ -257,7 +308,7 @@ function mergeIndexed(list) {
   return out;
 }
 let TUFT = null, FERN = null;
-function tuftGeo() {
+function grassGeo() {
   if (TUFT) return TUFT;
   const parts = [];
   for (let i = 0; i < 7; i++) {
@@ -286,13 +337,14 @@ function fernGeo() {
 export function verge({ every = 2.2, offset = [3.4, 9], prob = 0.85, salt = 21, sides, skip, greens = ['#4f8a34', '#5f9a3a', '#3f7a32', '#6fa844', '#2f6a2c'], flowers = ['#e2583e', '#f2a23a', '#f2c84b', '#ff8fb6'], cap = 700 }) {
   const pal = greens.map(C), fl = flowers.map(C);
   return {
-    every, offset, prob, salt, sides, skip,
+    every, offset, prob, salt, sides, skip, alley: 5,
     parts: [
-      { geo: tuftGeo(), mat: swayMaterial(lambert('#ffffff', { flatShading: true }), 0.05), cap },
+      { geo: grassGeo(), mat: swayMaterial(lambert('#ffffff', { flatShading: true }), 0.05), cap },
       { geo: fernGeo(), mat: swayMaterial(lambert('#ffffff', { flatShading: true, side: THREE.DoubleSide }), 0.04), cap },
       { geo: new THREE.ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0), mat: lambert('#ffffff', { emissive: '#3a1a08', emissiveIntensity: 0.25 }), cap },
-      { geo: lumpyGeometry(0.5, 0.22, 17), mat: swayMaterial(lambert('#ffffff', {}), 0.02), cap },
+      { ...tuft(17, cap, 0.02, 26) },
     ],
+    reach: 70,
     place(r, add) {
       const g = pick(r, pal).clone().offsetHSL((r() - 0.5) * 0.03, 0, (r() - 0.5) * 0.08);
       const k = r();

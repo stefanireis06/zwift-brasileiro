@@ -178,7 +178,7 @@ export class Crowd {
     this.n = cfg.n;
   }
 
-  update(dt, playerD) {
+  update(dt, playerD, eye) {
     if (!this.items.length) return;
     const L = this.route.length;
     for (const it of this.items) {
@@ -191,6 +191,8 @@ export class Crowd {
       this.route.sideOffset(d, it.off, this.pos);
       const o = it.obj;
       o.g.position.copy(this.pos);
+      // quem passa colado na câmera some por um instante, para não tapar a tela
+      o.g.visible = Math.hypot(eye.x - this.pos.x, eye.z - this.pos.z) > 3.4;
       o.g.rotation.y = Math.atan2(this.tan.x, this.tan.z) + (it.dir < 0 ? Math.PI : 0);
       const stepLen = it.type === 'jog' ? 1.1 : it.type === 'bike' ? 2.2 : 0.75;
       it.phase += (it.speed * dt) / stepLen * Math.PI;
@@ -220,6 +222,7 @@ export class Crowd {
         const ds = Math.sin(it.phase * 1.8);
         it.dog.legs.forEach((l, k) => (l.rotation.x = (k % 3 === 0 ? ds : -ds) * 0.5));
         it.dog.tail.rotation.z = Math.sin(it.phase * 3) * 0.5;
+        it.dog.g.visible = o.g.visible;
       }
     }
   }

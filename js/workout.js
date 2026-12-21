@@ -3,8 +3,8 @@
 // Os botões + e − ajustam a velocidade do trecho atual; no trecho seguinte volta ao programado.
 
 export const DEFAULTS = {
-  run: { segments: [{ min: 5, kmh: 8 }, { min: 10, kmh: 10 }, { min: 5, kmh: 7 }], step: 0.5 },
-  bike: { segments: [{ min: 5, kmh: 16 }, { min: 20, kmh: 24 }, { min: 5, kmh: 15 }], step: 1 },
+  run: { segments: [{ min: 5, kmh: 8 }, { min: 10, kmh: 10 }, { min: 5, kmh: 7 }], step: 0.5, max: 25 },
+  bike: { segments: [{ min: 5, kmh: 16 }, { min: 20, kmh: 24 }, { min: 5, kmh: 15 }], step: 1, max: 70 },
 };
 
 const STORE_KEY = 'treino-br:v2';
@@ -39,7 +39,8 @@ export function saveLast(cfg) {
 }
 
 export class Workout {
-  constructor({ segments, goalKm, step = 0.5 }) {
+  constructor({ segments, goalKm, step = 0.5, max = 30 }) {
+    this.max = max;
     this.segments = segments.filter((s) => s.min > 0 && s.kmh >= 0);
     this.goal = goalKm * 1000;
     this.step = step;
@@ -95,9 +96,26 @@ export class Workout {
   }
 
   adjust(dir) {
-    const next = Math.max(0, Math.min(30, this.speedKmh + dir * this.step));
+    const next = Math.max(0, Math.min(Math.max(this.max, this.programmedKmh), this.speedKmh + dir * this.step));
     this.offset = Math.round((next - this.programmedKmh) * 10) / 10;
     this.emit('change');
+  }
+
+  // Retrato do treino, para continuar depois de fechar o app
+  snapshot() {
+    const { segments, goal, elapsed, distance, offset, segIndex, segStart, samples } = this;
+    return { segments, goal, elapsed, distance, offset, segIndex, segStart, samples };
+  }
+  restore(o) {
+    for (const k of ['segments', 'goal', 'elapsed', 'distance', 'offset', 'segIndex', 'segStart', 'samples']) if (o[k] != null) this[k] = o[k];
+    this._warned = this.segIndex;
+    return this;
+  }
+  // Soma um tempo que passou com o app fora da tela. Retorna os metros.
+  catchUp(sec) {
+    let m = 0;
+    for (let left = sec; left > 0 && !this.finished; left -= 0.5) m += this.tick(Math.min(0.5, left));
+    return m;
   }
 
   // Avança o tempo. Retorna os metros percorridos.
@@ -130,6 +148,23 @@ export class Workout {
     }
     return meters;
   }
+}
+
+const OPEN_KEY = 'treino-br:atual';
+export function saveOpen(o) {
+  try {
+    if (o) localStorage.setItem(OPEN_KEY, JSON.stringify(o));
+    else localStorage.removeItem(OPEN_KEY);
+  } catch {}
+}
+// Treino que ficou aberto: vale por 12 horas e a partir de 50 m
+export function loadOpen() {
+  try {
+    const o = JSON.parse(localStorage.getItem(OPEN_KEY));
+    if (o && Date.now() - o.at < 12 * 3600e3 && o.w.distance >= 50 && Array.isArray(o.w.segments) && o.w.segments.length) return o;
+  } catch {}
+  saveOpen(null);
+  return null;
 }
 
 export function totalMinutes(segments) {

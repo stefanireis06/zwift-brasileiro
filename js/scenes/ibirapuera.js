@@ -4,6 +4,11 @@ import { mat, bx, glassMat as ribbonGlass } from './arch.js';
 import { LoopRoute } from '../route.js';
 import { swayMaterial } from '../look.js';
 import { mulberry32, pointInPolygon, makeSky, noise2, lumpyGeometry } from './common.js';
+import { QUALITY } from '../look.js';
+import { groundTex } from './ground.js';
+import { tuftGeo, palmGeos } from './plants.js';
+import { Vox, NIGHT, voxMat, lampModern, bench, bush, cafe, stall } from './vox.js';
+import { placa } from './marcos3.js';
 
 // Parque do Ibirapuera, estilizado: volta de 5 km ao redor do lago.
 // Referência visual: Street View da beira do lago (gramado descendo até a água,
@@ -14,6 +19,7 @@ export const IBIRAPUERA = {
   name: 'Parque Ibirapuera',
   mode: 'run',
   lapKm: 5,
+  hora: 'manhã no parque',
   build: buildIbirapuera,
 };
 
@@ -24,37 +30,41 @@ export const IBIRAPUERA_CONTROL = [
 ];
 
 const PALETTE = {
-  skyTop: '#7fb6e3',
-  skyHorizon: '#efe4cc',
-  fog: '#e6dfca',
-  grassA: '#7aa354',
-  grassB: '#5f8d43',
+  skyTop: '#58ace6',
+  skyHorizon: '#f4ecd6',
+  fog: '#e6ead2',
+  grassA: '#86b160',
+  grassB: '#6fa052',
   grassDry: '#9cab5e',
   city: '#bdb6a6',
-  water: '#466a5c',
-  path: '#9d988f',
-  pathEdge: '#b5afa3',
+  water: '#4f8f92',
+  path: '#a8a19a',
+  pathEdge: '#d8cfba',
   white: '#f1eee6',
   trunk: '#5b4636',
-  canopy: ['#4f8040', '#5d8f47', '#6b9c50', '#467436', '#7aa75a', '#58833f'],
+  canopy: ['#5c9444', '#6aa24c', '#7ab058', '#528a40', '#8abc62', '#649a48'],
   willow: '#8fae5a',
   ipeRosa: '#d8679f',
   ipeAmarelo: '#e9bd3c',
 };
 
+const SUN = [-0.55, 0.7, 0.42];
 export function buildIbirapuera(scene) {
   const rand = mulberry32(20261220);
   const route = new LoopRoute(IBIRAPUERA_CONTROL, 5000);
   const group = new THREE.Group();
   scene.add(group);
 
-  // Fim de tarde em São Paulo: sol baixo e quente, névoa cor de creme no horizonte
+  // Manhã clara em São Paulo: sol da esquerda, névoa leve no horizonte
+  NIGHT.value = 0.1;
+  const sunDir = new THREE.Vector3(...SUN).normalize();
   scene.background = new THREE.Color(PALETTE.skyHorizon);
   scene.fog = new THREE.Fog(PALETTE.fog, 90, 720);
-  group.add(makeSky(PALETTE.skyTop, PALETTE.skyHorizon));
+  group.add(makeSky(PALETTE.skyTop, PALETTE.skyHorizon, sunDir, 0.1));
   group.add(new THREE.HemisphereLight('#fff6e6', '#55703a', 1.45));
-  const sun = new THREE.DirectionalLight('#ffe2b8', 2.1);
-  sun.position.set(-400, 260, 180);
+  const sun = new THREE.DirectionalLight('#fff0cc', 2.1);
+  sun.position.copy(sunDir).multiplyScalar(500);
+  sun.userData.dir = sunDir.clone();
   group.add(sun);
 
   const pts = route.points2D(600);
@@ -80,23 +90,23 @@ export function buildIbirapuera(scene) {
   group.add(water);
 
   // Pista: asfalto quente com bordas um pouco mais claras, sem faixa de rua
-  group.add(ribbon(route, 6, PALETTE.path, 0.08));
-  group.add(ribbon(route, 0.6, PALETTE.pathEdge, 0.09, 3.2));
-  group.add(ribbon(route, 0.6, PALETTE.pathEdge, 0.09, -3.2));
+  group.add(ribbon(route, 6, PALETTE.path, 0.08, 0, 'asphalt', 9));
+  // calçada de pedra dos dois lados e a ciclofaixa vermelha
+  for (const e of [-1, 1]) group.add(ribbon(route, 1.3, PALETTE.pathEdge, 0.09, e * 3.55, 'slab', 4));
+  group.add(ribbon(route, 1.5, '#b8574a', 0.085, 2.1, 'path', 4));
   addKmMarkers(group, route);
 
   // Marcos
-  const landmarks = [];
+  const landmarks = [], boxes = {};
+  const mark = (name, ...objs) => { const b = new THREE.Box3(); for (const o of objs) b.expandByObject(o); boxes[name] = b; return objs[0]; };
   const at = (d, off) => route.sideOffset(d, off);
 
-  const oca = new THREE.Mesh(
-    new THREE.SphereGeometry(34, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: PALETTE.white })
-  );
-  oca.scale.y = 0.42;
-  oca.position.copy(at(620, 75));
+  const oca = makeOca();
+  oca.position.copy(at(620, 66));
+  oca.lookAt(at(620, 0));
+  oca.rotateY(-Math.PI / 2);
   group.add(oca);
-  addOcaWindows(group, oca.position);
+  mark('Oca', oca);
   landmarks.push({ p: oca.position, r: 44 });
 
   landmarks.push(...addMarquise(group, route, 860, 1500, 34));
@@ -105,11 +115,13 @@ export function buildIbirapuera(scene) {
   auditorio.position.copy(at(1680, 62));
   auditorio.lookAt(route.sideOffset(1680, 0));
   group.add(auditorio);
+  mark('Auditório Ibirapuera', auditorio);
   landmarks.push({ p: auditorio.position, r: 38 });
 
   const obelisco = makeObelisco();
   obelisco.position.copy(at(3300, -70));
   group.add(obelisco);
+  mark('Obelisco', obelisco);
   landmarks.push({ p: obelisco.position, r: 20 });
 
   // Prédios dentro do parque, alinhados à pista
@@ -124,13 +136,15 @@ export function buildIbirapuera(scene) {
   const blockAlong = (d0, d1, off, r) => {
     for (let d = d0; d <= d1; d += r) landmarks.push({ p: at(d, off), r });
   };
-  place(makeMAM(), 960, 30);
-  place(makeSkate(rand), 1160, 30);
-  place(makeAfro(), 1400, 74);
+  mark('MAM', place(makeMAM(), 960, 30));
+  const skate = place(makeSkate(rand), 1160, 30);
+  boxes['Pista de skate da Marquise'] = new THREE.Box3().setFromCenterAndSize(skate.position.clone().setY(2.5), new THREE.Vector3(20, 5, 20));
+  mark('Museu Afro Brasil', place(makeAfro(), 1400, 74));
   blockAlong(1360, 1440, 74, 30);
-  place(makeBienal(), 2150, 95);
+  mark('Pavilhão da Bienal', place(makeBienal(), 2150, 95));
   blockAlong(2020, 2280, 95, 40);
-  const planetario = place(makePlanetario(), 2800, -62);
+  const planetario = place(makePlanetario(), 2800, -50);
+  mark('Planetário', planetario);
   landmarks.push({ p: planetario.position, r: 30 });
 
   const fountain = makeFountain();
@@ -140,10 +154,16 @@ export function buildIbirapuera(scene) {
 
   addSkyline(group, rand, cx, cz, maxR + 300, maxR + 900);
   addLamps(group, route);
+  addPieces(group, route, rand);
 
   // Árvores
+  const alleys = [[620, 66], [960, 30], [1160, 30], [1400, 74], [1680, 62], [2150, 95], [2800, -50], [3300, -70]].map(([d, o]) => [at(d - 16, 0), at(d, o)]);
   const blocked = (x, z, margin = 0) => {
     if (pointInPolygon(x, z, lake)) return true;
+    for (const [a, b] of alleys) { // caminho livre entre a pista e o marco
+      const dx = b.x - a.x, dz = b.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+      if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < 15) return true;
+    }
     for (const l of landmarks) if (Math.hypot(x - l.p.x, z - l.p.z) < l.r + margin) return true;
     return false;
   };
@@ -174,23 +194,18 @@ export function buildIbirapuera(scene) {
     const p = new THREE.Vector3(cx + (x - cx) * out, 0, cz + (z - cz) * out);
     if (!nearRoute(pts, p.x, p.z, 7)) trees.push({ p, kind: 'willow' });
   }
-  addTrees(group, rand, trees);
+  const canopy = addTrees(group, rand, trees);
 
   return {
     route,
     minimap: pts.filter((_, i) => i % 4 === 0),
     landmarks: [
-      { name: 'Oca', d: 620 },
-      { name: 'MAM', d: 960 },
-      { name: 'Pista de skate da Marquise', d: 1160 },
-      { name: 'Museu Afro Brasil', d: 1400 },
-      { name: 'Auditório Ibirapuera', d: 1680 },
-      { name: 'Pavilhão da Bienal', d: 2150 },
-      { name: 'Planetário', d: 2800 },
-      { name: 'Obelisco', d: 3300 },
-    ],
-    update(t) {
+      ['Oca', 620, 'pavilhão de Niemeyer, 1954'], ['MAM', 960, 'debaixo da Marquise'], ['Pista de skate da Marquise', 1160], ['Museu Afro Brasil', 1400],
+      ['Auditório Ibirapuera', 1680, 'a labareda vermelha é de Tomie Ohtake'], ['Pavilhão da Bienal', 2150, '250 metros de fachada'], ['Planetário', 2800], ['Obelisco', 3300, '72 metros de altura'],
+    ].map(([name, d, fact]) => ({ name, d, fact, box: boxes[name] })),
+    update(t, d = 0) {
       fountain.userData.update(t);
+      canopy(route.sideOffset(d, 0));
     },
   };
 }
@@ -226,11 +241,13 @@ function makeGround(cx, cz, maxR, park, lake) {
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const guv = geo.attributes.uv;
+  for (let i = 0; i < guv.count; i++) guv.setXY(i, (guv.getX(i) * size) / 8, (guv.getY(i) * size) / 8);
   const outer = new THREE.Mesh(new THREE.CircleGeometry(5000, 32), new THREE.MeshLambertMaterial({ color: PALETTE.city }));
   outer.rotation.x = -Math.PI / 2;
   outer.position.set(cx, -0.2, cz);
   const g = new THREE.Group();
-  g.add(outer, new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })));
+  g.add(outer, new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: groundTex('grass') })));
   return g;
 }
 
@@ -242,9 +259,9 @@ function flatShape(points, color, y) {
   return mesh;
 }
 
-function ribbon(route, width, color, y, offset = 0) {
+function ribbon(route, width, color, y, offset = 0, tex = null, m = 4) {
   const n = 1500;
-  const pos = new Float32Array((n + 1) * 2 * 3);
+  const pos = new Float32Array((n + 1) * 2 * 3), uv = new Float32Array((n + 1) * 4);
   const idx = [];
   const p = new THREE.Vector3(), t = new THREE.Vector3();
   for (let i = 0; i <= n; i++) {
@@ -253,6 +270,8 @@ function ribbon(route, width, color, y, offset = 0) {
     const l = Math.hypot(lx, lz);
     const a = offset - width / 2, b = offset + width / 2;
     pos.set([p.x + (lx / l) * a, y, p.z + (lz / l) * a, p.x + (lx / l) * b, y, p.z + (lz / l) * b], i * 6);
+    const w = (i / n) * route.length / m;
+    uv.set([0, w, width / m, w], i * 4);
     if (i < n) {
       const k = i * 2;
       idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
@@ -260,9 +279,10 @@ function ribbon(route, width, color, y, offset = 0) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, map: tex ? groundTex(tex) : null, side: THREE.DoubleSide }));
 }
 
 function nearRoute(pts, x, z, dist) {
@@ -328,57 +348,71 @@ function addMarquise(group, route, d0, d1, offset) {
   return blocks;
 }
 
-function addOcaWindows(group, center) {
-  // Janelas redondas escuras na base da cúpula
-  const n = 14;
-  const mesh = new THREE.InstancedMesh(new THREE.CircleGeometry(1.6, 16), new THREE.MeshBasicMaterial({ color: '#4a5450' }), n);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion();
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const r = 34 * Math.cos(0.18) + 0.05;
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2 - a);
-    m.compose(new THREE.Vector3(center.x + Math.cos(a) * r, 2.6, center.z + Math.sin(a) * r), q, new THREE.Vector3(1, 1, 1));
-    mesh.setMatrixAt(i, m);
+// Oca: cúpula branca lisa, escotilhas redondas na base, rampa de entrada e anel de piso. Frente em +x
+function makeOca() {
+  const g = new THREE.Group(), R = 34, K = 0.44, w = new THREE.MeshLambertMaterial({ color: '#f6f3ea' });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 18, 0, Math.PI * 2, 0, Math.PI / 2), w);
+  dome.scale.y = K;
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(R + 5, R + 5, 0.24, 48), new THREE.MeshLambertMaterial({ color: '#d9d0bc' }));
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.5, R + 0.8, 0.7, 48), new THREE.MeshLambertMaterial({ color: '#e2dbc9' }));
+  g.add(ring, foot, dome);
+  const N = 30, y = 2.9, rr = R * Math.sqrt(1 - (y / (R * K)) ** 2), v = new Vox(302);
+  const glass = new THREE.MeshLambertMaterial({ color: '#46626e', emissive: '#1d2f33', emissiveIntensity: 0.4 }), rim = new THREE.MeshLambertMaterial({ color: '#cfc6b2' });
+  const eyes = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.15, 1.15, 0.5, 14).rotateZ(Math.PI / 2), glass, N), rims = new THREE.InstancedMesh(new THREE.TorusGeometry(1.25, 0.24, 6, 16).rotateY(Math.PI / 2), rim, N);
+  const o = new THREE.Object3D();
+  for (let i = 0; i < N; i++) {
+    const a = ((i + 0.5) / N) * Math.PI * 2;
+    o.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr); o.rotation.set(0, -a, 0); o.updateMatrix();
+    eyes.setMatrixAt(i, o.matrix); rims.setMatrixAt(i, o.matrix);
   }
-  group.add(mesh);
+  g.add(eyes, rims);
+  // entrada: vão escuro, moldura, porta de vidro e a rampa
+  v.add(R - 1.5, 0, 0, 5, 4.6, 9, '#f6f3ea'); v.add(R + 1.05, 0, 0, 0.2, 3.8, 7.6, '#33474f');
+  for (let i = 0; i < 6; i++) v.add(R + 1.2, 0, -3.75 + i * 1.5, 0.16, 3.8, 0.16, '#e8e2d2');
+  for (let i = 0; i < 8; i++) v.add(R + 3 + i * 1.6, 0, 0, 1.56, 0.14, 8, i % 2 ? '#d8cfba' : '#e4dcc8');
+  for (let i = 0; i < 26; i++) { const a = 0.35 + (i / 26) * 5.6; bush(v, Math.cos(a) * (R + 6.6), 0, Math.sin(a) * (R + 6.6), 1, 10); }
+  g.add(v.mesh(true));
+  return g;
 }
 
 function makeAuditorio() {
-  const g = new THREE.Group();
-  const shape = new THREE.Shape([new THREE.Vector2(-20, 0), new THREE.Vector2(20, 0), new THREE.Vector2(-20, 22)]);
-  const body = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(shape, { depth: 26, bevelEnabled: false }),
-    new THREE.MeshLambertMaterial({ color: PALETTE.white })
-  );
-  body.position.z = -13;
+  // cunha branca de concreto em perfil, com a labareda vermelha saindo da ponta alta. Frente em +z
+  const g = new THREE.Group(), w = new THREE.MeshLambertMaterial({ color: '#f8f5ec', emissive: '#4a4844', emissiveIntensity: 0.35 }), D = 26;
+  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-24, 0), new THREE.Vector2(26, 0), new THREE.Vector2(26, 1.4), new THREE.Vector2(-24, 22)]), { depth: D, bevelEnabled: false }), w);
+  body.position.z = -D / 2;
   g.add(body);
-  // A "língua" vermelha da entrada
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(6, 7, 13), new THREE.Vector3(12, 5.5, 18), new THREE.Vector3(20, 6.5, 24), new THREE.Vector3(26, 5, 27),
-  ]);
-  const tongue = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 1, 4, false), new THREE.MeshLambertMaterial({ color: '#c8352c' }));
-  tongue.scale.set(1, 0.35, 1);
-  tongue.position.y = 2;
-  const tongueTop = new THREE.Mesh(new THREE.BoxGeometry(12, 0.5, 9), new THREE.MeshLambertMaterial({ color: '#c8352c' }));
-  tongueTop.position.set(15, 4.6, 19);
-  tongueTop.rotation.set(-0.12, 0.6, 0.05);
-  g.add(tongue, tongueTop);
-  return g;
+  // labareda: fita grossa e ondulada, da porta para fora
+  const top = [], low = [];
+  for (let i = 0; i <= 26; i++) { const t = i / 26, x = -23 - t * 17, y = 5.2 + Math.sin(t * 5.2) * 2.4 + t * 5.4; top.push(new THREE.Vector2(x, y + 1.1 * (1 - t * 0.7))); low.unshift(new THREE.Vector2(x, y)); }
+  const red = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape([...top, ...low]), { depth: 13, bevelEnabled: false }), new THREE.MeshLambertMaterial({ color: '#d8382c', emissive: '#7a1410', emissiveIntensity: 0.3 }));
+  red.position.z = -6.5;
+  g.add(red);
+  // juntas do concreto, porta lateral, janelas baixas, piso e jardim
+  const v = new Vox(307), j = '#ded8c8', H = (x) => 1.4 + ((26 - x) / 50) * 20.6;
+  for (let x = -20; x < 24; x += 4) v.add(x, 0, D / 2 + 0.02, 0.14, H(x) - 0.4, 0.1, j);
+  for (let y = 4; y < 20; y += 4) { const x1 = 26 - ((y - 1.4) / 20.6) * 50; v.add((x1 - 24) / 2, y, D / 2 + 0.02, x1 + 24 - 0.6, 0.14, 0.1, j); }
+  v.add(-14, 0, D / 2 + 0.06, 3.4, 4.2, 0.2, '#33474f'); v.add(-14, 4.2, D / 2 + 0.5, 4.4, 0.3, 1.4, '#f6f3ea'); for (const e of [-1, 0, 1]) v.add(-14 + e * 1.6, 0, D / 2 + 0.14, 0.14, 4.2, 0.16, '#e8e2d2');
+  for (let i = 0; i < 9; i++) v.add(-6 + i * 2.4, 1.2, D / 2 + 0.06, 1.5, 1.1, 0.2, '#46626e');
+  v.add(-24.1, 0, 0, 0.4, 7, 12, '#33474f'); v.add(-34, 0, 0, 22, 0.2, 26, '#d8cfba'); v.add(0, 0, D / 2 + 4, 56, 0.16, 7, '#e2d9c4');
+  for (let i = 0; i < 9; i++) bush(v, 2 + i * 2.7, 0, D / 2 + 1.4, 0.8, 12);
+  g.add(v.mesh(true));
+  for (const o of g.children) o.position.x += 8;
+  g.scale.setScalar(0.8);
+  const wrap = new THREE.Group();
+  wrap.add(g);
+  return wrap;
 }
 
 function makeObelisco() {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: '#d6c7a2' });
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 4.5, 66, 4), mat);
-  shaft.rotation.y = Math.PI / 4;
-  shaft.position.y = 33;
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(3.1, 6, 4), mat);
-  tip.rotation.y = Math.PI / 4;
-  tip.position.y = 69;
-  const base = new THREE.Mesh(new THREE.BoxGeometry(16, 3, 16), mat);
-  base.position.y = 1.5;
-  g.add(shaft, tip, base);
-  return g;
+  // Obelisco de 1932: base em degraus com painéis, fuste de mármore em fiadas e ponta
+  const v = new Vox(303), c = ['#ece0c4', '#e2d4b4', '#f3e9d2'], d = '#bfae8a';
+  for (let k = 0; k < 5; k++) v.add(0, k * 0.6, 0, 26 - k * 2.6, 0.62, 26 - k * 2.6, k % 2 ? '#cfc2a4' : '#ddd0b2');
+  v.add(0, 3, 0, 11, 4.4, 11, c[1]); v.add(0, 7.4, 0, 12, 0.7, 12, d);
+  for (const [x, z, a] of [[5.55, 0, 0], [-5.55, 0, 0], [0, 5.55, 1.571], [0, -5.55, 1.571]]) { v.add(x, 3.6, z, 0.3, 3.2, 7.6, '#3f6f8a', 0, 0, a); for (let i = 0; i < 9; i++) v.add(x * 1.03 + (a ? -3.4 + i * 0.85 : 0), 3.8, z * 1.03 + (a ? 0 : -3.4 + i * 0.85), 0.24, 1 + ((i * 7) % 5) * 0.4, 0.6, ['#e8b84a', '#d8725a', '#f2ead8'][i % 3], 0, 0, a); v.add(x, 3, z, 0.4, 0.5, 8.4, d, 0, 0, a); }
+  for (let k = 0; k < 40; k++) { const w = 7.4 - k * 0.1, y = 8.1 + k * 1.5; v.add(0, y, 0, w, 1.52, w, c[k % 3], 0.015); if (k % 2) for (const e of [-1, 1]) { v.add(e * w * 0.5, y, 0, 0.16, 1.52, w * 0.36, d); v.add(0, y, e * w * 0.5, w * 0.36, 1.52, 0.16, d); } }
+  for (let k = 0; k < 8; k++) v.add(0, 68.1 + k * 0.6, 0, 3.4 * (1 - k / 8.4), 0.62, 3.4 * (1 - k / 8.4), c[k % 3]);
+  for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.283; bush(v, Math.cos(a) * 17, 0, Math.sin(a) * 17, 1, 12); }
+  return v.mesh(true);
 }
 
 function makeFountain() {
@@ -420,25 +454,42 @@ function addSkyline(group, rand, cx, cz, r0, r1) {
   group.add(mesh);
 }
 
+// onde a câmera abre para um marco
+const OPEN = [620, 960, 1160, 1400, 1680, 2150, 2800, 3300];
 function addLamps(group, route) {
   const step = 45;
   const count = Math.floor(route.length / step);
-  const mat = new THREE.MeshLambertMaterial({ color: '#2f3631' });
-  const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.09, 4.4, 5), mat, count);
-  const heads = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.26, 8, 6),
-    new THREE.MeshLambertMaterial({ color: '#fff5dc', emissive: '#ffe9b8', emissiveIntensity: 0.3 }),
-    count
-  );
-  const m = new THREE.Matrix4();
+  const lamps = new THREE.InstancedMesh(lampModern().geo(), voxMat(), count);
+  lamps.frustumCulled = false;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), tan = new THREE.Vector3(), o = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
-    const p = route.sideOffset(i * step + 20, -4.4);
-    m.makeTranslation(p.x, 2.2, p.z);
-    poles.setMatrixAt(i, m);
-    m.makeTranslation(p.x, 4.5, p.z);
-    heads.setMatrixAt(i, m);
+    route.sample(i * step + 20, o, tan);
+    if (OPEN.some((d) => Math.abs(d - i * step - 20) < 26)) continue;
+    m.compose(route.sideOffset(i * step + 20, -4.9), q.setFromAxisAngle(up, Math.atan2(tan.x, tan.z) + Math.PI / 2), one);
+    lamps.setMatrixAt(i, m);
   }
-  group.add(poles, heads);
+  group.add(lamps);
+}
+
+// Bancos, canteiros floridos, mesinhas e carrinhos pela pista
+function addPieces(group, route, rand) {
+  const flor = new Vox(301), cs = ['#f2c84b', '#e2685a', '#f6f1e4', '#d884b0', '#8f7fd0'];
+  for (let i = 0; i < 9; i++) bush(flor, (i % 3) * 0.8 - 0.8, 0, i * 0.95 - 3.8, 0.7, 12);
+  for (let i = 0; i < 44; i++) flor.add((rand() - 0.5) * 3, 0.55 + rand() * 0.55, (rand() - 0.5) * 8.6, 0.26, 0.26, 0.26, cs[i % 5]);
+  const kinds = [[bench(), 34, 5, 0.75], [flor, 26, 6.6, 0.7], [cafe(), 430, 7.4, 1], [stall(), 560, 7.6, 1]];
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), tan = new THREE.Vector3(), o = new THREE.Vector3();
+  for (const [v, step, off, prob] of kinds) {
+    const list = [];
+    for (let d = step * 0.6; d < route.length; d += step) for (const e of [-1, 1]) {
+      if (rand() > prob * 0.6) continue;
+      route.sample(d, o, tan);
+      list.push(m.compose(route.sideOffset(d + e * step * 0.2, e * off), q.setFromAxisAngle(up, Math.atan2(tan.x, tan.z) + (e > 0 ? Math.PI : 0)), one).clone());
+    }
+    const im = new THREE.InstancedMesh(v.geo(), voxMat(), list.length);
+    list.forEach((k, i) => im.setMatrixAt(i, k));
+    im.frustumCulled = false;
+    group.add(im);
+  }
 }
 
 function addTrees(group, rand, trees) {
@@ -447,7 +498,13 @@ function addTrees(group, rand, trees) {
   trunkGeo.translate(0, 0.5, 0);
   const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: PALETTE.trunk }), n);
   // Copas: até 3 blocos irregulares por árvore, sombreamento facetado
-  const blobs = new THREE.InstancedMesh(lumpyGeometry(1, 0.16, 7), swayMaterial(new THREE.MeshLambertMaterial(), 0.025), n * 3);
+  const BL = []; // { x, z, m, c, palm }
+  const near = new THREE.InstancedMesh(tuftGeo(11, 80, 0.74), swayMaterial(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true }), 0.025), 420);
+  const far = new THREE.InstancedMesh(lumpyGeometry(0.5, 0.16, 7), swayMaterial(new THREE.MeshLambertMaterial(), 0.025), n * 3);
+  const pg = palmGeos();
+  const palmNear = new THREE.InstancedMesh(pg.crown, new THREE.MeshLambertMaterial({ vertexColors: true }), 60);
+  const palmFar = new THREE.InstancedMesh(pg.crownFar, new THREE.MeshLambertMaterial({ vertexColors: true }), 600);
+  near.frustumCulled = far.frustumCulled = palmNear.frustumCulled = palmFar.frustumCulled = false;
   // Chorão: cone pendente
   const willowGeo = new THREE.ConeGeometry(1, 1, 9, 1, true);
   willowGeo.rotateX(Math.PI);
@@ -462,14 +519,11 @@ function addTrees(group, rand, trees) {
   const canopy = PALETTE.canopy.map((c) => new THREE.Color(c));
   const rosa = new THREE.Color(PALETTE.ipeRosa), amarelo = new THREE.Color(PALETTE.ipeAmarelo);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
-  let bi = 0, wi = 0;
+  let wi = 0;
   const putBlob = (x, y, z, sx, sy, sz, color) => {
     q.setFromAxisAngle(up, rand() * Math.PI * 2);
-    m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz));
-    blobs.setMatrixAt(bi, m);
-    blobs.setColorAt(bi, color);
-    bi++;
+    m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx * 2.15, sy * 2.15, sz * 2.15));
+    BL.push({ x, z, m: m.clone(), c: color });
   };
   trees.forEach(({ p, kind }, i) => {
     q.setFromAxisAngle(up, rand() * Math.PI * 2);
@@ -478,7 +532,7 @@ function addTrees(group, rand, trees) {
       const h = 10 + rand() * 5;
       m.compose(new THREE.Vector3(p.x, 0, p.z), q, new THREE.Vector3(0.55, h, 0.55));
       trunks.setMatrixAt(i, m);
-      putBlob(p.x, h, p.z, 3.4, 0.9, 3.4, canopy[3]);
+      BL.push({ x: p.x, z: p.z, palm: true, m: new THREE.Matrix4().compose(new THREE.Vector3(p.x, h, p.z), q.clone(), new THREE.Vector3(3.6, 3.6, 3.6)) });
       shadeR = 2.6;
     } else if (kind === 'willow') {
       const h = 3 + rand() * 1.5, r = 3.2 + rand() * 1.6;
@@ -509,10 +563,31 @@ function addTrees(group, rand, trees) {
     m.compose(new THREE.Vector3(p.x + 1.2, 0.04, p.z - 0.6), new THREE.Quaternion(), new THREE.Vector3(shadeR, 1, shadeR * 0.85));
     shade.setMatrixAt(i, m);
   });
-  for (let k = bi; k < n * 3; k++) blobs.setMatrixAt(k, hidden);
-  blobs.count = bi;
   willows.count = wi;
-  group.add(shade, trunks, blobs, willows);
+  group.add(shade, trunks, near, far, palmNear, palmFar, willows);
+  // copa em tufos só perto de quem corre; longe, a versão simples
+  const last = new THREE.Vector3(1e9, 0, 0);
+  let ver = -1;
+  return (me) => {
+    if (last.distanceTo(me) < 10 && ver === QUALITY.version) return;
+    last.copy(me);
+    ver = QUALITY.version;
+    const R2 = (62 * QUALITY.reach) ** 2, F2 = 620 ** 2, k = [0, 0, 0, 0];
+    for (const b of BL) {
+      const d2 = (b.x - me.x) ** 2 + (b.z - me.z) ** 2;
+      if (d2 > F2) continue;
+      const i = (b.palm ? 2 : 0) + (d2 < R2 ? 0 : 1), mesh = [near, far, palmNear, palmFar][i];
+      if (k[i] >= mesh.instanceMatrix.count) continue;
+      mesh.setMatrixAt(k[i], b.m);
+      if (!b.palm) mesh.setColorAt(k[i], b.c);
+      k[i]++;
+    }
+    [near, far, palmNear, palmFar].forEach((mesh, i) => {
+      mesh.count = k[i];
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    });
+  };
 }
 
 // ---------- Prédios do parque (estilizados) ----------
@@ -521,15 +596,19 @@ const whiteMat = () => new THREE.MeshLambertMaterial({ color: PALETTE.white });
 
 // MAM: caixa de vidro baixa debaixo da Marquise. Local: x = lado, z = ao longo da pista.
 function makeMAM() {
-  const g = new THREE.Group();
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(18, 3.3, 34), glassMat());
-  glass.position.y = 1.75;
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(18.4, 0.3, 34.4), whiteMat());
-  frame.position.y = 3.45;
-  // placa vermelha na fachada
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1, 6), new THREE.MeshLambertMaterial({ color: '#c8352c' }));
-  sign.position.set(-9.15, 2.4, 0);
-  g.add(glass, frame, sign);
+  const g = new THREE.Group(), v = new Vox(304), W = 34;
+  v.add(0, 0.1, 0, 18, 0.2, W, '#d8cfba'); v.add(0, 0.3, 0, 16.8, 3, W - 1, '#5d7f8a'); v.add(0, 3.25, 0, 18.2, 0.3, W + 0.2, '#f6f3ea');
+  for (const e of [-1, 1]) for (let i = 0; i <= 17; i++) v.add(e * 8.5, 0.3, -W / 2 + 0.5 + i * 1.94, 0.18, 3, 0.18, '#eef0ec');
+  for (const e of [-1, 1]) v.add(e * 8.5, 1.2, 0, 0.14, 0.12, W - 1, '#eef0ec');
+  // painel com a pintura do museu (desenho nosso) e quadros atrás do vidro
+  const cs = ['#c8352c', '#f2c84b', '#2f5d8a', '#f6f1e4', '#2a2f33', '#e88f5a'];
+  for (let i = 0; i < 14; i++) for (let k = 0; k < 3; k++) v.add(-8.62, 0.35 + k, -15.2 + i * 1.02, 0.16, 1, 1.02, cs[(i * 5 + k * 3 + ((i * k) % 4)) % 6]);
+  for (let i = 0; i < 6; i++) { v.add(-8.46, 1.1, 1.6 + i * 2.4, 0.1, 1.5, 1.5, cs[(i + 2) % 6]); v.lit(-8.44, 2.9, 1.6 + i * 2.4, 0.1, 0.2, 1.2, '#fff0c8'); }
+  g.add(v.mesh(true));
+  const s = placa('MAM', 5, 1.2, '#c8352c', '#ffffff');
+  s.rotation.y = -Math.PI / 2;
+  s.position.set(-8.8, 2.1, 8);
+  g.add(s);
   return g;
 }
 
@@ -578,21 +657,16 @@ export function makePerson(shirt) {
 
 // Museu Afro Brasil (Pavilhão Padre Manoel da Nóbrega): caixa branca longa sobre pilotis
 function makeAfro() {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(24, 9, 70), whiteMat());
-  body.position.y = 8;
-  const band = new THREE.Mesh(new THREE.BoxGeometry(24.2, 2.2, 70.2), glassMat());
-  band.position.y = 8.5;
-  const pil = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.4, 0.4, 3.5, 8), whiteMat(), 16);
-  const m = new THREE.Matrix4();
-  for (let i = 0; i < 16; i++) {
-    m.makeTranslation(i % 2 ? 9 : -9, 1.75, -32 + Math.floor(i / 2) * 9);
-    pil.setMatrixAt(i, m);
-  }
-  const lobby = new THREE.Mesh(new THREE.BoxGeometry(16, 3.4, 50), glassMat());
-  lobby.position.y = 1.7;
-  g.add(body, band, pil, lobby);
-  return g;
+  const v = new Vox(305), c = '#f6f3ea', d = '#e2dccb', W = 72, X = 12;
+  v.add(0, 0, 0, 26, 0.3, W + 4, '#d8cfba'); v.add(0, 0.3, 0, 17, 3.6, W - 16, '#4f6b76');
+  for (const e of [-1, 1]) for (let i = 0; i < 29; i++) v.add(e * 8.6, 0.3, -W / 2 + 8.4 + i * 1.97, 0.18, 3.6, 0.2, '#e8ecea');
+  for (const e of [-1, 1]) for (let i = 0; i < 12; i++) { const z = -W / 2 + 3 + i * 6; v.add(e * 10.4, 0.3, z, 0.8, 3.6, 0.8, c); v.add(e * 10.4, 3.2, z, 1.6, 0.7, 1.2, c); }
+  v.add(0, 3.9, 0, 24, 1, W, c); v.add(0, 4.9, 0, 23, 6.6, W - 0.8, '#5d7f8a'); v.add(0, 11.5, 0, 24.6, 1.4, W + 0.6, c); v.add(0, 12.9, 0, 23, 0.5, W - 1, d);
+  // brises verticais e a faixa dos parapeitos
+  for (const e of [-1, 1]) { v.add(e * (X - 0.1), 4.9, 0, 0.5, 1.7, W, c); v.add(e * (X - 0.1), 8.2, 0, 0.5, 0.5, W, c); for (let i = 0; i < 48; i++) v.add(e * (X + 0.1), 6.6, -W / 2 + 0.8 + i * 1.5, 0.9, 4.9, 0.22, i % 2 ? c : d); }
+  for (let i = 0; i < 9; i++) v.add(-13.4 - i * 0.7, 0, 0, 0.74, 3.9 - i * 0.42, 6, i % 2 ? c : d); // rampa
+  for (let i = 0; i < 12; i++) bush(v, -15, 0, -W / 2 + 4 + i * 6, 1.1, 14);
+  return v.mesh(true);
 }
 
 // Pavilhão da Bienal: prédio enorme e baixo, com faixas horizontais de janelas
@@ -620,7 +694,7 @@ function makeBienal() {
   rampWall.position.set(-W / 2 + 13, 1.8, 18);
   g.add(ramp, rampWall);
   // três andares de vidro corrido entre lajes brancas
-  const band = ribbonGlass('#5f7f8c', { cellW: 1.25, cellH: FH - 1, w: L, h: FH - 1, mullion: '#e9eef0' });
+  const band = ribbonGlass('#8fb0bc', { cellW: 1.25, cellH: FH - 1, w: L, h: FH - 1, mullion: '#e9eef0' });
   for (let f = 0; f < 3; f++) {
     const y = GF + f * FH;
     bx(g, W, 1, L, f === 0 ? white : whiteShade, 0, y, 0);
@@ -644,15 +718,16 @@ function makeBienal() {
 
 // Planetário: base baixa e cúpula prateada
 function makePlanetario() {
-  const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(20, 21, 5, 28), whiteMat());
-  base.position.y = 2.5;
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(17, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: '#c9ccc9', emissive: '#2a2c2a', emissiveIntensity: 0.2 })
-  );
-  dome.position.y = 5;
-  dome.scale.y = 0.85;
-  g.add(base, dome);
+  // disco de concreto sobre pilares inclinados e a cúpula metálica em gomos
+  const g = new THREE.Group(), v = new Vox(306), c = '#f1ede1', d = '#d8d1bf', N = 40;
+  for (let i = 0; i < N; i++) { const a = (i / N) * 6.2832, p = (r, y, sx, sy, sz, col) => v.add(Math.cos(a) * r, y, Math.sin(a) * r, sx, sy, sz, col, 0, 0, -a);
+    p(15.6, 0.3, 0.5, 3.4, 2.5, i % 3 ? '#4f6b76' : '#5d7f8a'); if (i % 2) p(20.5, 0, 0.9, 3.8, 0.7, c); p(20, 3.7, 6, 0.9, 3.7, c); p(22.6, 4.5, 1, 0.7, 3.8, d); p(18.6, 4.6, 1.2, 1.5, 3.2, c); if (i % 4 === 0) v.lit(Math.cos(a) * 20.4, 3.55, Math.sin(a) * 20.4, 0.5, 0.16, 0.5, '#fff0c8'); }
+  v.add(0, 0, 0, 34, 0.3, 34, '#cfc6b2'); v.add(0, 0, 0, 34, 0.29, 34, '#cfc6b2', 0, 0, 0.785);
+  g.add(v.mesh(true));
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(17.4, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#c3cdd0', emissive: '#2a3032', emissiveIntensity: 0.25, flatShading: true }));
+  dome.position.y = 5.6; dome.scale.y = 0.72; g.add(dome);
+  const rib = new THREE.InstancedMesh(new THREE.TorusGeometry(17.5, 0.16, 4, 20, Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#8f9ca0' }), 14), o = new THREE.Object3D();
+  for (let i = 0; i < 14; i++) { o.rotation.y = (i / 14) * Math.PI * 2; o.scale.set(1, 0.72, 1); o.position.y = 5.6; o.updateMatrix(); rib.setMatrixAt(i, o.matrix); }
+  g.add(rib);
   return g;
 }

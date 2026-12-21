@@ -1,6 +1,10 @@
 import * as THREE from '../../vendor/three.min.js';
 import { LoopRoute } from '../route.js';
 import { mulberry32, makeSky } from './common.js';
+import { QUALITY } from '../look.js';
+import { groundTex } from './ground.js';
+import { palmGeos } from './plants.js';
+import { NIGHT } from './vox.js';
 
 // Motor para rotas longas (orla, avenida, estrada, dunas).
 // Tudo é posicionado em coordenadas "da rota": s = metros ao longo do eixo,
@@ -66,6 +70,7 @@ export function buildCorridor(scene, spec) {
   const lap = route.length;
 
   // Céu e luz
+  NIGHT.value = spec.night ?? 0.12; // quanto as janelas e luminárias acesas brilham neste horário
   const pal = spec.palette;
   scene.background = new THREE.Color(pal.horizon);
   scene.fog = new THREE.Fog(pal.fog || pal.horizon, spec.fogNear ?? 90, spec.fogFar ?? 760);
@@ -106,21 +111,28 @@ export function buildCorridor(scene, spec) {
     // caixa do que o marco construiu (usada para enquadrar fotos dos marcos)
     const bb = new THREE.Box3();
     for (const o of group.children.slice(n0)) bb.expandByObject(o);
-    landmarks.push({ name: lm.name, d: lm.s, box: bb.isEmpty() ? null : bb });
-    if (!spec.closed && lm.both !== false) landmarks.push({ name: lm.name, d: lap - lm.s, back: true });
+    const box = lm.at ? new THREE.Box3().setFromCenterAndSize(axis.at(lm.s, lm.at[0]).setY(lm.at[1] / 2), new THREE.Vector3(1, lm.at[1], 1)) : bb.isEmpty() ? null : bb;
+    const info = { name: lm.name, fact: lm.fact, look: lm.look, box };
+    landmarks.push({ ...info, d: lm.s });
+    if (!spec.closed && lm.both !== false) landmarks.push({ ...info, d: lap - lm.s, back: true });
   }
   landmarks.sort((a, b) => a.d - b.d);
   if (spec.decor) spec.decor(ctx);
+  // marco que é uma vista distante: a câmera olha para ela (ctx.vistas[nome] = ponto no mundo)
+  for (const l of landmarks) if (ctx.vistas?.[l.name]) l.box = new THREE.Box3().setFromCenterAndSize(ctx.vistas[l.name], new THREE.Vector3(1, ctx.vistas[l.name].y, 1));
 
   // Objetos repetidos, recalculados por janela
   const near = nearOtherLeg(axis);
-  const streams = (spec.props || []).map((prop) => makeStream(group, axis, prop, spec.seed || 7, near));
-  let lastS = -1e9;
+  // onde a câmera abre para um marco: árvore, coqueiro e poste não ficam na frente
+  const open = landmarks.filter((l) => l.box && l.look !== false && !l.back).map((l) => l.d);
+  const streams = (spec.props || []).map((prop) => makeStream(group, axis, prop, spec.seed || 7, near, open));
+  let lastS = -1e9, lastQ = 0;
   function refresh(s) {
-    if (Math.abs(s - lastS) < 15) return;
+    if (Math.abs(s - lastS) < 15 && lastQ === QUALITY.version) return;
     lastS = s;
+    lastQ = QUALITY.version;
     const s0 = s - (spec.behind ?? 160), s1 = s + (spec.ahead ?? 720);
-    for (const st of streams) st.fill(s0, s1);
+    for (const st of streams) st.fill(s0, s1, s);
   }
 
   // Posição de quem corre no eixo, a partir da distância na volta
@@ -184,7 +196,16 @@ function band(axis, b) {
     }
     g.attributes.uv.needsUpdate = true;
   }
-  const mat = b.material || new THREE.MeshLambertMaterial({ color: b.color, side: THREE.DoubleSide, map: b.map || (grainy ? grainTexture() : null) });
+  if (b.tex) {
+    // piso desenhado (pedra, mosaico, grama): repete a cada `m` metros nos dois sentidos
+    const m = b.texM || 4, w = Math.abs(b.to - b.from) / m;
+    for (let i = 0; i <= n; i++) {
+      const s = (s0 + (i / n) * (s1 - s0)) / m;
+      uv.set([0, s, w, s], i * 4);
+    }
+    g.attributes.uv.needsUpdate = true;
+  }
+  const mat = b.material || new THREE.MeshLambertMaterial({ color: b.color, side: THREE.DoubleSide, map: b.tex ? groundTex(b.tex) : b.map || (grainy ? grainTexture() : null) });
   mat.side = THREE.DoubleSide;
   if (b.emissive) {
     mat.emissive = new THREE.Color(b.emissive);
@@ -218,20 +239,25 @@ function nearOtherLeg(axis) {
   };
 }
 
-function makeStream(group, axis, prop, seed, near) {
-  const meshes = prop.parts.map((p) => {
+function makeStream(group, axis, prop, seed, near, open = []) {
+  // cada peça pode ter uma versão simples (far) para o que está longe
+  const mk = (p, near) => {
     const m = new THREE.InstancedMesh(p.geo, p.mat, p.cap);
     m.frustumCulled = false;
     m.count = 0;
+    if (near) m.userData.cast = true;
+    if (p.noCast) m.userData.noCast = true;
     group.add(m);
     return m;
-  });
+  };
+  const N = prop.parts.length;
+  const meshes = [...prop.parts.map((p) => mk(p, !!p.far)), ...prop.parts.map((p) => (p.far && p.far.geo ? mk({ cap: p.cap, noCast: true, ...p.far }, false) : null))];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const pos = new THREE.Vector3(), sc = new THREE.Vector3();
   const sides = prop.sides || [-1, 1];
   const every = prop.every;
   return {
-    fill(s0, s1) {
+    fill(s0, s1, sMe = s0) {
       const counts = meshes.map(() => 0);
       const i0 = Math.max(0, Math.floor(s0 / every));
       const i1 = Math.min(Math.floor(axis.length / every), Math.ceil(s1 / every));
@@ -240,8 +266,20 @@ function makeStream(group, axis, prop, seed, near) {
           const r = mulberry32(seed * 977 + i * 131 + (side > 0 ? 17 : 3) + (prop.salt || 0));
           if (r() > (prop.prob ?? 1)) continue;
           const s = i * every + (prop.jitter ?? 0.5) * every * r();
+          const dsMe = s - sMe, reach = (prop.reach || 110) * QUALITY.reach;
+          const isNear = dsMe > -(prop.reachBack || 45) && dsMe < reach;
           if (prop.skip && prop.skip(s, side)) continue;
           const lat0 = side * (prop.offset[0] + r() * (prop.offset[1] - prop.offset[0]));
+          if (prop.alley && Math.abs(lat0) < prop.alley && open.some((o) => Math.abs(s - o) < 42)) continue;
+          if (prop.row) {
+            // fachada colada na calçada: nenhum canto pode invadir outro trecho da rota
+            let hit = false;
+            for (const ds of [-every / 2, 0, every / 2]) for (const dl of [0, prop.depth || 12]) {
+              axis.at(s + ds, lat0 + side * dl, pos);
+              if (near(pos.x, pos.z, s, Math.abs(lat0) - 1.6)) hit = true;
+            }
+            if (hit) continue;
+          }
           if (prop.clearance) {
             // centro do prédio e três pontos da face voltada para a rota
             axis.at(s, lat0, pos);
@@ -256,6 +294,10 @@ function makeStream(group, axis, prop, seed, near) {
           }
           const heading = axis.heading(s);
           const add = (part, dLat, y, dS, sx, sy, sz, rot = 0, color = null) => {
+            if (!isNear && prop.parts[part].far) {
+              if (!prop.parts[part].far.geo) return;
+              part += N;
+            }
             const mesh = meshes[part];
             const k = counts[part];
             if (k >= mesh.instanceMatrix.count) return;
@@ -268,10 +310,11 @@ function makeStream(group, axis, prop, seed, near) {
             if (color) mesh.setColorAt(k, color);
             counts[part]++;
           };
-          prop.place(r, add, { s, side, lat: lat0 });
+          prop.place(r, add, { s, side, lat: lat0, turn: side * axis.flip > 0 }); // turn: está à esquerda de quem vai, vira meia-volta para olhar a rota
         }
       }
       meshes.forEach((m, j) => {
+        if (!m) return;
         m.count = counts[j];
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -290,20 +333,13 @@ export const geo = {
 };
 export const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 
-// Coqueiro: tronco fino levemente inclinado e copa em estrela de folhas.
+// Coqueiro: tronco com anéis e folhas compridas que caem, com folíolos dos dois lados.
 export function palmParts(cap) {
-  const leaf = new THREE.ConeGeometry(0.5, 1, 3, 1);
-  leaf.rotateZ(Math.PI / 2).translate(0.5, 0, 0).scale(1, 0.18, 1);
-  const leaves = [];
-  for (let i = 0; i < 7; i++) {
-    const g = leaf.clone();
-    g.rotateZ(-0.45);
-    g.rotateY((i / 7) * Math.PI * 2);
-    leaves.push(g);
-  }
+  const { trunk, crown, crownFar } = palmGeos();
+  const m = () => new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true });
   return [
-    { geo: geo.cyl(5), mat: lambert('#8a7259'), cap },
-    { geo: mergeGeos(leaves), mat: lambert('#4e7a37', { flatShading: true, side: THREE.DoubleSide }), cap },
+    { geo: trunk, mat: m(), cap },
+    { geo: crown, mat: m(), cap, far: { geo: crownFar, mat: m() } },
   ];
 }
 

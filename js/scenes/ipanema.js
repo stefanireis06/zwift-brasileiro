@@ -1,7 +1,8 @@
 import * as THREE from '../../vendor/three.min.js';
 import { textTex } from '../pixel.js';
 import { buildCorridor, waveTexture, lambert, geo } from './corridor.js';
-import { buildings, palms, lamps, people, umbrellas, placeAt, box, mound, M } from './props.js';
+import { buildings, palms, lamps, umbrellas, street, pieces, placeAt, box, mound, M } from './props.js';
+import { PREDIOS_ORLA, posto as postoVox, quiosque, mirante } from './marcos2.js';
 
 // Calçadão de Ipanema e Leblon: do Arpoador ao Mirante do Leblon e volta (8 km).
 // Indo para o Leblon, o mar fica à esquerda e os prédios à direita. Morro Dois Irmãos cresce no fim.
@@ -12,6 +13,7 @@ export const IPANEMA = {
   name: 'Ipanema e Leblon',
   mode: 'run',
   lapKm: 8,
+  hora: 'manhã de sol',
   goalKm: 8,
   short: 'idas e voltas',
   meta: 'ida e volta de 8 km',
@@ -22,20 +24,8 @@ export const IPANEMA = {
 
 function spec() {
   const posto = (n) => (ctx, s) => {
-    const g = new THREE.Group();
-    const legs = new THREE.Mesh(geo.box(), lambert('#d9d4c8'));
-    legs.scale.set(2.6, 3, 2.6);
-    const cab = new THREE.Mesh(geo.box(), lambert('#f1eee6'));
-    cab.scale.set(4, 2.6, 4);
-    cab.position.y = 3;
-    const roof = new THREE.Mesh(geo.box(), lambert('#d8312c'));
-    roof.scale.set(4.6, 0.4, 4.6);
-    roof.position.y = 5.6;
-    const sign = numberSign(n);
-    sign.position.set(0, 4.3, -2.05);
-    sign.rotation.y = Math.PI;
-    g.add(legs, cab, roof, sign);
-    placeAt(ctx, g, s, -14);
+    const g = postoVox(numberSign(n));
+    placeAt(ctx, g, s, -14).rotation.y += Math.PI;
   };
   return {
     seed: 21,
@@ -43,28 +33,29 @@ function spec() {
     oneWay: 4000,
     points: AXIS,
     lane: 2.4,
-    palette: { sky: '#6fb2e6', horizon: '#eef0e6', fog: '#e8eee8', ground: '#cfc5b3', sun: '#fff0d0', hemiGround: '#c2b48f' },
+    palette: { sky: '#58aeea', horizon: '#eaf3ee', fog: '#e2eeee', ground: '#cfc5b3', sun: '#fff6e0', hemiGround: '#d2c49f' },
+    sunPos: [0.18, 0.95, 0.62], night: 0.08,
     fogNear: 120, fogFar: 900,
     bands: [
       { from: -700, to: -60, color: '#3f8fa6', y: -0.25, emissive: '#0b3a4a', emissiveI: 0.35, step: 20 },
       { from: -62, to: -55, color: '#e7f1ef', y: -0.2, step: 20 },
-      { from: -56, to: -7, color: '#e9dcbc', y: -0.1, step: 20 },
+      { from: -56, to: -7, color: '#e9dcbc', tex: 'sand', texM: 6, y: -0.1, step: 20 },
       { from: -7, to: 7, material: new THREE.MeshLambertMaterial({ map: waveTexture('#2b2a27', '#efebe1') }), repeat: 3.2, repeatX: 2.2, swapUV: true, y: 0.02 },
-      { from: 7, to: 9.5, color: '#b64a3a', y: 0.02 },
-      { from: 9.5, to: 24, color: '#5a5a58', y: 0.01 },
-      { from: 24, to: 30, color: '#cbc4b6', y: 0.03 },
+      { from: 7, to: 9.5, color: '#b64a3a', tex: 'path', texM: 4, y: 0.02 },
+      { from: 9.5, to: 24, color: '#5a5a58', tex: 'asphalt', texM: 9, y: 0.01 },
+      { from: 24, to: 30, color: '#cbc4b6', tex: 'slab', texM: 5, y: 0.03 },
     ],
     props: [
       palms({ every: 16, offset: [8.5, 10], sides: [-1], prob: 0.85 }),
       palms({ every: 22, offset: [26.5, 27.5], sides: [1], prob: 0.6, salt: 31 }),
-      buildings({ every: 24, offset: [38, 44], h: [24, 42], w: [18, 26], d: [18, 26], sides: [1], colors: ['#f2ede2', '#e7dfcf', '#d9e0dc', '#efe2c9', '#e0d6cc', '#cdd6d6'], styles: ['balcony', 'grid'] }),
+      street(PREDIOS_ORLA, { key: 'orla', front: 30.6, sides: [1], salt: 43, skip: (s) => s > 2320 && s < 2420, reach: 130 }),
       buildings({ every: 30, offset: [70, 110], h: [30, 55], sides: [1], salt: 9, styles: ['balcony', 'band'] }),
       lamps({ every: 36, offset: [7.5, 7.5], sides: [-1], height: 6 }),
       umbrellas({ every: 7, offset: [20, 50], prob: 0.55 }),
-      kiosks(),
+      pieces(() => [quiosque('#2f8a7a'), quiosque('#d8583e')], { key: 'quiosque', every: 180, offset: [11.6, 11.6], sides: [-1], salt: 44, prob: 0.9 }),
     ],
     landmarks: [
-      { name: 'Pedra do Arpoador', s: 60, build: (ctx) => {
+      { name: 'Pedra do Arpoador', fact: 'onde se aplaude o pôr do sol', s: 60, build: (ctx) => {
         // pedra comprida e lisa entrando no mar, com o topo arredondado onde o pessoal vê o pôr do sol
         const g = new THREE.Group();
         const rock = mound(1, 1, '#7a6f62', 3, 1);
@@ -102,9 +93,8 @@ function spec() {
       } },
       { name: 'Posto 11', s: 2900, build: posto(11) },
       { name: 'Posto 12', s: 3500, build: posto(12) },
-      { name: 'Mirante do Leblon', s: 3960, both: false, build: (ctx, s) => {
-        const deck = box(30, 2, 18, M.stone(), 0, 0, 0);
-        placeAt(ctx, deck, s + 60, -30, 0);
+      { name: 'Mirante do Leblon', fact: 'fim do Leblon, pé do Dois Irmãos', s: 3960, both: false, build: (ctx, s) => {
+        placeAt(ctx, mirante({ W: 30, D: 14 }).mesh(true), s + 10, -20);
       } },
     ],
     decor(ctx) {
@@ -161,20 +151,6 @@ function spec() {
 function farAhead(ctx, m) {
   const a = ctx.axis.heading(4000);
   return new THREE.Vector3(Math.sin(a) * m, 0, Math.cos(a) * m);
-}
-
-function kiosks() {
-  return {
-    every: 260, offset: [12, 12], sides: [-1], salt: 41, jitter: 0.3,
-    parts: [
-      { geo: geo.cyl(8), mat: lambert('#f1eee6'), cap: 40 },
-      { geo: new THREE.ConeGeometry(0.5, 0.3, 8).translate(0, 0.15, 0), mat: lambert('#2f8a7a'), cap: 40 },
-    ],
-    place(r, add) {
-      add(0, 0, 0, 0, 3.6, 2.6, 3.6);
-      add(1, 0, 2.6, 0, 6, 2, 6);
-    },
-  };
 }
 
 function numberSign(n) {

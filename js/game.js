@@ -200,6 +200,13 @@ export class Game {
     this.active = false;
   }
 
+  // retoma no meio da rota sem colher o que ficou para trás
+  resume(dist, flowers) {
+    this.next = this.list.findIndex((f) => f.d > dist);
+    if (this.next < 0) this.next = this.list.length;
+    this.flowers = flowers;
+    this.km = Math.floor(dist / 1000);
+  }
   reset(route, goalM) {
     this.route = route;
     this.goal = goalM;

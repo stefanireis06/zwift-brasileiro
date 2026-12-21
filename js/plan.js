@@ -1,7 +1,5 @@
-// Planos da Stefani: meia maratona de SP (Runna, 30/11/2026 → 04/04/2027) e a Fase 1 (Base)
-// do plano de bike até o 70.3 (21/12/2026 → 04/04/2027). As fases 2 e 3 da bike são proposta
-// e só entram quando ela aprovar.
-// Cada treino vira trechos (min, km/h) a partir das velocidades de cada zona, que ela ajusta no app.
+// Treinos montados a partir de um plano: cada treino vira trechos (min, km/h) com as velocidades
+// de cada zona, que se ajustam no app.
 
 export const ZONES = {
   run: [
@@ -25,59 +23,23 @@ export function defaultSpeeds(mode) {
   return Object.fromEntries(ZONES[mode].map(([k, , v]) => [k, v]));
 }
 
-// ---------- Corrida: semanas começam na segunda ----------
-const RUN_START = new Date(2026, 10, 30); // seg 30/11/2026
-// [quarta, sexta, domingo] de cada semana: [tipo, km]
-const RUN_WEEKS = [
-  [['easy', 4.5], ['rolling400', 4.4], ['hillyLong', 6]],
-  [['easy', 5.5], ['easy', 4.5], ['progLong', 7]],
-  [['rep400', 6], ['easy', 5.5], ['hotspotLong', 8]],
-  [['easy', 4.5], ['easy', 4.5], ['long', 5]],
-  [['progressive', 5.5], ['easy', 7], ['hillyProgLong', 9]],
-  [['easy', 8], ['easy', 6.5], ['hillyProgLong', 10]],
-  [['hillRepeats', 7.2], ['easy', 8], ['hillyLong', 11]],
-  [['easy', 6], ['easy', 6], ['long', 6.5]],
-  [['rep1k', 7.5], ['easy', 8], ['hotspotLong', 12]],
-  [['easy', 8], ['easy', 7.5], ['progLong', 13]],
-  [['tempo2k', 7], ['easy', 8], ['hillyLong', 15]],
-  [['easy', 8], ['easy', 7.5], ['hillyProgLong', 17]],
-  [['onOffKs', 5], ['easy', 6], ['long', 8]],
-  [['easy', 8], ['easy', 7], ['racePractice', 19]],
-  [['repMile', 7.5], ['easy', 8], ['progLong', 17]],
-  [['easy', 8], ['easy', 7.5], ['hotspotLong', 14]],
-  [['rolling400', 5], ['easy', 7.5], ['long', 11]],
-  [['raceKs', 5.5], null, ['race', 21.1]],
-];
+// Tipos de treino de corrida que o app sabe montar
 const RUN_NAMES = {
   easy: 'Corrida leve', long: 'Longão', progressive: 'Corrida progressiva', progLong: 'Longão progressivo',
   hillyLong: 'Longão com subidas', hillyProgLong: 'Longão progressivo com subidas', hotspotLong: 'Longão com blocos fortes',
   rolling400: 'Rolling 400s', rep400: 'Tiros de 400 m', rep1k: 'Tiros de 1 km', repMile: 'Tiros de 1,6 km',
   tempo2k: 'Tempo de 2 km', onOffKs: 'On/off de 1 km', hillRepeats: 'Tiros de subida', raceKs: 'Km no ritmo de prova',
-  racePractice: 'Longão simulado de prova', race: 'Meia Maratona de SP',
+  racePractice: 'Longão simulado de prova', race: 'Dia da prova',
 };
-
-// ---------- Bike, Fase 1 (Base) ----------
-const BIKE_START = new Date(2026, 11, 21); // seg 21/12/2026
-// por semana: { seg, ter, qui, sab } em minutos e tipo
-const L = (min) => ['leve', min], A = (min) => ['aerobica', min], O = (min) => ['opcional', min];
-const BIKE_WEEKS = [
-  { light: true, d: [L(45), A(60), A(45), O(20)], swim: true },
-  { d: [L(45), A(75), A(45), O(30)], swim: true },
-  { d: [L(45), A(75), A(45), O(30)], swim: true },
-  { d: [L(45), A(75), A(45), O(30)], swim: true },
-  { light: true, d: [L(45), A(60), A(45), O(20)], swim: true },
-  { d: [L(45), A(75), A(45), O(30)], swim: true },
-  { d: [L(45), A(75), A(45), O(30)], swim: true },
-  { d: [L(45), A(75), A(45), O(30)], swim: true },
-  { d: [L(45), A(75), A(45), O(30)], swim: true },
-  { light: true, d: [L(45), A(60), A(45), O(20)], swim: true },
-  { d: [L(45), A(75), A(45), null] },
-  { d: [L(45), A(75), A(45), null] },
-  { d: [L(45), A(75), A(45), null] },
-  { d: [L(45), A(75), A(45), null] },
-  { race: true, d: [L(30), L(30), null, null] },
-];
 const BIKE_DAYS = [0, 1, 3, 5]; // seg, ter, qui, sáb
+
+// Semanas do plano: { run: { start: [ano, mês, dia], weeks }, bike: { start, weeks } }.
+// Visitante não tem plano. O conteúdo vem cifrado (js/owner.js).
+let DATA = null;
+export function setPlans(d) {
+  DATA = d;
+  cache = {};
+}
 
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -86,18 +48,21 @@ const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 
 let cache = {};
 export function planned(mode) {
   if (cache[mode]) return cache[mode];
+  const P = DATA && DATA[mode];
+  if (!P) return [];
+  const START = new Date(...P.start);
   const out = [];
   if (mode === 'run') {
-    RUN_WEEKS.forEach((wk, w) => {
+    P.weeks.forEach((wk, w) => {
       [2, 4, 6].forEach((dow, i) => {
         const it = wk[i];
         if (!it) return;
         const [type, km] = it;
-        out.push({ date: addDays(RUN_START, w * 7 + dow), week: w + 1, type, km, title: RUN_NAMES[type], plan: 'Meia Maratona de SP' });
+        out.push({ date: addDays(START, w * 7 + dow), week: w + 1, type, km, title: RUN_NAMES[type] });
       });
     });
   } else {
-    BIKE_WEEKS.forEach((wk, w) => {
+    P.weeks.forEach((wk, w) => {
       wk.d.forEach((it, i) => {
         if (!it) return;
         const [type, min] = it;
@@ -108,7 +73,7 @@ export function planned(mode) {
         if (wk.light) note = note ? `${note} Semana leve.` : 'Semana leve.';
         if (wk.race) note = 'Semana da prova.';
         const title = type === 'aerobica' ? `Aeróbica de ${min} min` : type === 'leve' ? `Leve de ${min} min` : `Giro opcional de ${min} min`;
-        out.push({ date: addDays(BIKE_START, w * 7 + dow), week: w + 1, type, min, title, note, plan: 'Bike até o 70.3, fase Base' });
+        out.push({ date: addDays(START, w * 7 + dow), week: w + 1, type, min, title, note });
       });
     });
   }

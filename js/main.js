@@ -1,15 +1,16 @@
 import * as THREE from '../vendor/three.min.js';
 import { PixelPipeline } from './pixel.js';
-import { installLook, setupShadows, followShadow, makePetals, updatePetals, TIME } from './look.js';
+import { installLook, setupShadows, followShadow, makePetals, updatePetals, TIME, QUALITY } from './look.js';
 import { SCENES } from './scenes/index.js';
 import { Race } from './race.js';
 import { Crowd } from './crowd.js';
 import { Game, settle, loadGame, levelOf, dayStreak } from './game.js';
 import { Runner } from './runner.js';
-import { Workout, DEFAULTS, loadLast, saveLast, totalMinutes, totalKm, fmtTime, fmtPace, fmtNum } from './workout.js';
+import { Workout, DEFAULTS, loadLast, saveLast, saveOpen, loadOpen, totalMinutes, totalKm, fmtTime, fmtPace, fmtNum } from './workout.js';
 import { keepAwake } from './wakelock.js';
 import { profileSVG } from './profile.js';
-import { ZONES, defaultSpeeds, planned, nextPlanned, isToday, buildWorkout } from './plan.js';
+import { unlock, tryCode } from './owner.js';
+import { ZONES, defaultSpeeds, setPlans, planned, nextPlanned, isToday, buildWorkout } from './plan.js';
 import { loadHistory, addWorkout, recordsOf, weekTotals, recommend, deleteWorkout, PR_DISTANCES } from './history.js';
 
 const $ = (id) => document.getElementById(id);
@@ -29,6 +30,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 installLook();
 renderer.toneMapping = THREE.CustomToneMapping;
 renderer.toneMappingExposure = 1.0;
+renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -127,7 +129,6 @@ function loadScene(sc) {
   current = sc;
   race.reset(world, sc, plan().goalKm * 1000);
   crowd.reset(world, sc);
-  prepMinimap();
   camPos.set(0, 0, 0);
   pixel.markSharp(scene);
 }
@@ -174,7 +175,7 @@ function renderScenes() {
     name.textContent = s.name;
     const meta = document.createElement('span');
     meta.className = 'meta';
-    meta.textContent = s.meta || `volta de ${fmtKm(s.lapKm)} km`;
+    meta.textContent = (s.meta || `volta de ${fmtKm(s.lapKm)} km`) + (s.hora ? `. ${s.hora[0].toUpperCase()}${s.hora.slice(1)}` : '');
     txt.append(name, meta);
     b.append(svg, txt, document.createElement('span'));
     b.addEventListener('click', () => chooseScene(s, true));
@@ -184,6 +185,7 @@ function renderScenes() {
 
 function chooseScene(s, resetGoal) {
   cfg.sceneId = s.id;
+  arrival.skip = null;
   if (resetGoal) plan().goalKm = s.goalKm;
   loadScene(s);
   renderScenes();
@@ -540,8 +542,14 @@ $('installHint').hidden = standalone || !isIOS;
 
 // ---------- Bipe (aviso curto, sem música) ----------
 let audio = null;
+async function startAudio() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    await audio.resume();
+  } catch {}
+}
 function beep(freq = 880, dur = 0.12, times = 1) {
-  if (!cfg.beep || !audio) return;
+  if (!cfg.beep || !audio || quiet) return;
   for (let i = 0; i < times; i++) {
     const t = audio.currentTime + i * 0.2;
     const o = audio.createOscillator();
@@ -566,13 +574,16 @@ $('start').addEventListener('click', async () => {
   if (!(p.goalKm > 0)) p.goalKm = current.goalKm;
   cfg.sceneId = current.id;
   saveLast(cfg);
-  try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    await audio.resume();
-  } catch {}
+  await startAudio();
   keepAwake(true);
 
-  workout = new Workout({ segments: p.segments, goalKm: p.goalKm, step: DEFAULTS[mode()].step });
+  openWorkout(new Workout({ ...DEFAULTS[mode()], segments: p.segments, goalKm: p.goalKm }), null);
+  countdown();
+});
+
+// Prepara a tela do treino. saved: treino retomado depois de fechar o app.
+function openWorkout(w, saved) {
+  workout = w;
   workout.on('warn', (next) => {
     showToast(`${fmtNum(next.kmh)} km/h`, next.label ? `em 5 s: ${next.label}` : 'em 5 segundos', 5000);
     beep(660, 0.1, 2);
@@ -590,27 +601,30 @@ $('start').addEventListener('click', async () => {
     setTimeout(() => state === 'celebrate' && finish(false), 2600);
   });
 
-  runnerDist = 0;
+  runnerDist = w.distance;
   camView = 0;
-  game.reset(world.route, p.goalKm * 1000);
-  race.reset(world, current, p.goalKm * 1000);
+  arrival.passed = null;
+  game.reset(world.route, w.goal);
+  race.reset(world, current, w.goal);
+  if (saved) game.resume(w.distance, saved.flowers || 0);
   gameShown = -1;
   $('setup').hidden = true;
   $('hud').hidden = false;
-  $('hGoal').textContent = `de ${fmtKm(p.goalKm)} km`;
+  $('hGoal').textContent = `de ${fmtKm(w.goal / 1000)} km`;
   updateHud();
-  drawMinimap(world.route.sample(0).pos);
   pixel.markSharp(scene);
-  countdown();
-});
+}
 
+let countId = 0;
 function countdown() {
   state = 'countdown';
   const el = $('countdown');
   el.hidden = false;
   el.classList.remove('go');
   let n = 3;
+  const mine = ++countId;
   const step = () => {
+    if (mine !== countId || state !== 'countdown') return; // encerrou durante a contagem
     if (n === 0) {
       el.textContent = 'Já';
       el.classList.add('go');
@@ -645,6 +659,14 @@ $('pause').addEventListener('click', () => {
 $('cam').addEventListener('click', () => (camView = (camView + 1) % CAM_VIEWS[mode()].length));
 let pausedBeforeConfirm = false;
 $('stop').addEventListener('click', () => {
+  if (state === 'countdown') {
+    // ainda não começou: volta direto para a montagem
+    countId++;
+    $('countdown').hidden = true;
+    keepAwake(false);
+    toSetup();
+    return;
+  }
   pausedBeforeConfirm = state === 'paused';
   if (state === 'running') state = 'paused';
   $('confirm').hidden = false;
@@ -657,7 +679,8 @@ $('confirmYes').addEventListener('click', () => {
   $('confirm').hidden = true;
   finish(true);
 });
-$('again').addEventListener('click', () => {
+$('again').addEventListener('click', toSetup);
+function toSetup() {
   $('summary').hidden = true;
   $('hud').hidden = true;
   $('setup').hidden = false;
@@ -665,11 +688,16 @@ $('again').addEventListener('click', () => {
   state = 'setup';
   runnerDist = 0;
   game.hide();
+  workout = null;
+  saveOpen(null);
+  hidePlate();
   renderSetup();
-});
+}
 
 function finish(early) {
   state = 'done';
+  saveOpen(null);
+  hidePlate();
   keepAwake(false);
   beep(880, 0.15, 3);
   $('sTitle').textContent = early ? 'Treino encerrado' : 'Treino concluído';
@@ -919,13 +947,89 @@ $('delYes').addEventListener('click', () => {
   renderHistory();
 });
 
-// Se o app for para o segundo plano no meio do treino, pausa.
+// Fora da tela o iPhone congela o app. Na volta o tempo perdido entra no treino:
+// sozinho até 2 minutos; acima disso, o app pergunta (pode ter sido uma parada de verdade).
+let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden' && state === 'running') setPaused(true);
+  if (document.visibilityState === 'hidden') {
+    hiddenAt = state === 'running' ? Date.now() : 0;
+    autosave(true);
+    return;
+  }
+  if (!hiddenAt || state !== 'running') return;
+  const from = hiddenAt, gap = (Date.now() - from) / 1000;
+  hiddenAt = 0;
+  if (gap < 2) return;
+  if (gap <= 120) return addAway(gap);
+  setPaused(true);
+  $('awayText').textContent = `O app ficou ${fmtTime(gap)} fora da tela. Você continuou treinando?`;
+  $('away').hidden = false;
+  $('awayYes').onclick = () => {
+    $('away').hidden = true;
+    setPaused(false);
+    addAway((Date.now() - from) / 1000);
+  };
+  $('awayNo').onclick = () => {
+    $('away').hidden = true;
+    setPaused(false);
+  };
 });
+let quiet = false;
+function addAway(sec) {
+  quiet = true;
+  const m = workout.catchUp(sec * TIME_SCALE);
+  quiet = false;
+  runnerDist += m;
+  game.resume(runnerDist, game.flowers);
+  camPos.set(0, 0, 0);
+  if (state === 'running') showToast(`+${fmtTime(sec)}`, 'tempo fora da tela somado', 3500);
+  updateHud();
+}
+
+// ---------- Guarda o treino aberto ----------
+let saveAcc = 0;
+function autosave(now) {
+  if (!workout || workout.finished || !['running', 'paused'].includes(state)) return;
+  if (!now && saveAcc < 5) return;
+  saveAcc = 0;
+  saveOpen({ at: Date.now(), mode: mode(), sceneId: current.id, planDate: plan().planDate || null, flowers: game.flowers, w: workout.snapshot() });
+}
+window.addEventListener('pagehide', () => autosave(true));
+
+function offerOpen() {
+  const o = loadOpen();
+  if (!o) return;
+  const sc = SCENES.find((x) => x.id === o.sceneId);
+  if (!sc) return saveOpen(null);
+  $('openText').textContent = `${sc.name}: ${fmtNum(o.w.distance / 1000, 2)} km em ${fmtTime(o.w.elapsed)}.`;
+  $('open').hidden = false;
+  const enter = () => {
+    $('open').hidden = true;
+    cfg.mode = o.mode;
+    cfg.sceneId = o.sceneId;
+    renderSetup();
+    plan().planDate = o.planDate;
+    openWorkout(new Workout({ ...DEFAULTS[o.mode], segments: o.w.segments, goalKm: o.w.goal / 1000 }).restore(o.w), o);
+  };
+  $('openGo').onclick = async () => {
+    await startAudio();
+    keepAwake(true);
+    enter();
+    countdown();
+  };
+  $('openSave').onclick = () => {
+    enter();
+    finish(true);
+  };
+  $('openDrop').onclick = () => {
+    $('open').hidden = true;
+    saveOpen(null);
+  };
+}
 
 let toastTimer = 0;
 function showToast(big, small, ms) {
+  if (quiet) return;
   const t = $('toast');
   t.innerHTML = '';
   const s = document.createElement('small');
@@ -961,11 +1065,107 @@ function checkPassed(prev, now) {
     const k = Math.floor((now - lm.d) / lap);
     const crossAt = lm.d + k * lap;
     if (crossAt > prev && crossAt <= now) {
-      showToast(lm.name, 'passando por', 3000);
+      if (camView !== 0) showToast(lm.name, 'passando por', 3000);
+      arrival.passed = lm;
       beep(1320, 0.08);
     }
   }
 }
+
+// ---------- Chegada aos marcos ----------
+// Perto de um marco a câmera abre, vira para ele e uma placa mostra o nome.
+const arrival = { k: 0, lm: null, passed: null, fov: 0 };
+const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+const aim = new THREE.Vector3(), aimDir = new THREE.Vector3(), aimSide = new THREE.Vector3(), lmAt = new THREE.Vector3();
+// Medidas do marco vistas da rota: distância lateral e para onde olhar
+function viewOf(lm) {
+  if (lm.view) return lm.view;
+  if (!lm.box || lm.look === false) return (lm.view = { off: true });
+  const c = lm.box.getCenter(new THREE.Vector3()), top = lm.box.max.y;
+  world.route.sample(lm.d, lmAt);
+  const lat = Math.hypot(c.x - lmAt.x, c.z - lmAt.z);
+  if (lat < 9) return (lm.view = { off: true });
+  return (lm.view = { x: c.x, z: c.z, lat, y: Math.min(Math.max(2.2, top * 0.28), 5 + lat * 0.3) });
+}
+function updateArrival(dt, speed) {
+  let want = 0, lm = null;
+  const nx = camView === 0 && ['running', 'paused', 'tour'].includes(state) ? nextLandmark(runnerDist) : null;
+  if (nx) {
+    const v = viewOf(nx.lm);
+    const from = Math.min(90, Math.max(24, (speed / 3.6) * 8, Math.min((v.lat || 20) * 1.5 + 10, (speed / 3.6) * 15 + 8)));
+    if (nx.gap < from) {
+      lm = nx.lm;
+      want = v.off ? 0 : smooth((from - nx.gap) / (from * 0.3)) * smooth((nx.gap - 3) / 7);
+    }
+  }
+  if (lm) {
+    if (arrival.lm !== lm) {
+      arrival.lm = lm;
+      const p = $('plate');
+      p.textContent = lm.name;
+      if (lm.fact) {
+        const sm = document.createElement('small');
+        sm.textContent = lm.fact;
+        p.append(sm);
+      }
+      p.hidden = false;
+      beep(1320, 0.08);
+    }
+  } else if (arrival.lm) hidePlate();
+  arrival.k += (want - arrival.k) * (1 - Math.exp(-dt * 6));
+}
+function hidePlate() {
+  arrival.lm = null;
+  $('plate').hidden = true;
+}
+function aimAtLandmark() {
+  const v = arrival.lm ? arrival.lm.view : arrival.last;
+  if (!v || v.off || arrival.k < 0.004) return 0;
+  arrival.last = v;
+  const wide = camera.aspect > 1;
+  aim.set(v.x, 0, v.z);
+  aimDir.copy(aim).sub(pos).setY(0).normalize();
+  aimSide.set(aimDir.z, 0, -aimDir.x);
+  desired.lerp(lmAt.copy(pos).addScaledVector(aimDir, wide ? -6.2 : -6.8).addScaledVector(aimSide, wide ? -2.5 : -0.7).setY(pos.y + 2.2), arrival.k);
+  // olha para um ponto perto, na direção do marco: o giro fica suave
+  const far = Math.max(20, Math.hypot(v.x - pos.x, v.z - pos.z));
+  look.lerp(aim.copy(pos).addScaledVector(aimDir, 14).setY(2.2 + ((v.y * (wide ? 1 : 0.6) - 2.2) * 20.8) / (far + 6.8)), arrival.k);
+  return arrival.k;
+}
+
+// ---------- Passeio (sem treino): cinco marcos do cenário, um depois do outro ----------
+let tour = null;
+function startTour() {
+  const seen = new Set();
+  const all = (world.landmarks || []).filter((l) => !l.back && !seen.has(l.name) && seen.add(l.name) && !viewOf(l).off);
+  if (!all.length) return;
+  const n = Math.min(5, all.length);
+  tour = { stops: Array.from({ length: n }, (_, i) => all[Math.floor((i * all.length) / n)]), i: -1, t: 0 };
+  state = 'tour';
+  camView = 0;
+  workout = null;
+  race.reset(world, current, world.route.length);
+  $('setup').hidden = true;
+  $('tourUi').hidden = false;
+  nextStop();
+}
+function nextStop() {
+  tour.i++;
+  if (tour.i >= tour.stops.length) return endTour();
+  tour.t = 0;
+  const lm = tour.stops[tour.i], v = viewOf(lm);
+  runnerDist = Math.max(0, lm.d - Math.min(60, Math.max(28, v.lat * 0.9)));
+  camPos.set(0, 0, 0);
+  arrival.k = 0;
+  hidePlate();
+}
+function endTour() {
+  tour = null;
+  $('tourUi').hidden = true;
+  toSetup();
+}
+$('tourBtn').addEventListener('click', startTour);
+$('tourEnd').addEventListener('click', endTour);
 
 // ---------- Painel ----------
 function updateHud() {
@@ -987,7 +1187,7 @@ function updateHud() {
     const adj = workout.offset ? ` (programado ${fmtNum(workout.programmedKmh)})` : '';
     const lb = workout.segment.label;
     if (lb) line.append(`${lb}: `);
-    line.append(bold(fmtTime(workout.segRemaining)), lb ? adj : ` neste ritmo${adj}`);
+    line.append(bold(fmtTime(workout.segRemaining)), adj);
     if (next) line.append(', depois ', bold(`${fmtNum(next.kmh)} km/h`));
   }
   const nx = nextLandmark(runnerDist);
@@ -1001,39 +1201,11 @@ function bold(text) {
   return b;
 }
 
-// ---------- Minimapa ----------
-const mm = $('minimap');
-const mctx = mm.getContext('2d');
-let mmPts = [], mmX = (x) => x, mmY = (z) => z;
-function prepMinimap() {
-  mmPts = world.minimap;
-  const xs = mmPts.map((p) => p[0]), zs = mmPts.map((p) => p[1]);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
-  const sc = 120 / Math.max(maxX - minX, maxZ - minZ);
-  mmX = (x) => 80 + (x - (minX + maxX) / 2) * sc;
-  mmY = (z) => 80 + (z - (minZ + maxZ) / 2) * sc;
-}
-function drawMinimap(pos) {
-  mctx.clearRect(0, 0, 160, 160);
-  mctx.lineWidth = 6;
-  mctx.lineJoin = 'round';
-  mctx.lineCap = 'round';
-  mctx.strokeStyle = 'rgba(239,232,214,0.35)';
-  mctx.beginPath();
-  mmPts.forEach(([x, z], i) => (i ? mctx.lineTo(mmX(x), mmY(z)) : mctx.moveTo(mmX(x), mmY(z))));
-  mctx.closePath();
-  mctx.stroke();
-  mctx.fillStyle = '#f2c84b';
-  mctx.beginPath();
-  mctx.arc(mmX(pos.x), mmY(pos.z), 10, 0, Math.PI * 2);
-  mctx.fill();
-}
-
 // ---------- Laço principal ----------
 const pos = new THREE.Vector3(), tan = new THREE.Vector3(), left = new THREE.Vector3();
 const desired = new THREE.Vector3(), look = new THREE.Vector3();
 let last = performance.now();
-let fpsFrames = 0, fpsTime = 0, lowFps = 0, mmAcc = 0, hudAcc = 0;
+let fpsFrames = 0, fpsTime = 0, lowFps = 0, hudAcc = 0;
 let statsEl = null;
 if (SHOW_STATS) {
   statsEl = document.createElement('div');
@@ -1053,13 +1225,19 @@ function frame(now) {
   const dt = rawDt * TIME_SCALE;
 
   let moved = 0, speed = 0;
-  if (state === 'running' && workout) {
+  if (tour) {
+    speed = mode() === 'run' ? 9 : 14;
+    moved = (speed / 3.6) * dt;
+    tour.t += dt;
+    if (tour.t > 9) nextStop();
+    if (!tour) moved = speed = 0;
+  } else if (state === 'running' && workout) {
     moved = workout.tick(dt);
     speed = workout.speedKmh;
   }
   const prevDist = runnerDist;
   runnerDist += moved;
-  if (moved > 0) checkPassed(prevDist, runnerDist);
+  if (moved > 0 && !tour) checkPassed(prevDist, runnerDist);
 
   world.route.sample(runnerDist, pos, tan);
   runner.root.position.copy(pos);
@@ -1067,6 +1245,7 @@ function frame(now) {
   runner.update(rawDt, speed, moved / TIME_SCALE);
 
   left.set(tan.z, 0, -tan.x).normalize();
+  let open = 0;
   if (state === 'setup') {
     const a = now / 9000;
     desired.set(pos.x + Math.sin(a) * 6.5, pos.y + 2.4, pos.z + Math.cos(a) * 6.5);
@@ -1083,6 +1262,13 @@ function frame(now) {
     desired.y += v.up;
     look.copy(pos).addScaledVector(tan, v.ahead);
     look.y += v.lift ?? 1.1;
+    updateArrival(rawDt, speed || 8);
+    open = aimAtLandmark();
+  }
+  const fov = (camera.aspect > 1 ? 55 + open : 66 + open * 12);
+  if (Math.abs(fov - camera.fov) > 0.02) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
   }
   const k = 1 - Math.exp(-rawDt * 5 * Math.max(1, Math.sqrt(TIME_SCALE)));
   if (camPos.lengthSq() === 0) {
@@ -1101,7 +1287,7 @@ function frame(now) {
   TIME.value = now / 1000;
   updatePetals(petals, camera.position, now / 1000, rawDt);
 
-  if (state !== 'setup') {
+  if (state !== 'setup' && !tour) {
     const onPace = !workout || workout.offset >= 0;
     const ev = game.update(now / 1000, rawDt, runnerDist, onPace);
     if (ev.length) handleGame(ev);
@@ -1110,22 +1296,19 @@ function frame(now) {
       $('hGame').classList.toggle('off', !onPace);
     }
   }
-  crowd.update(Math.min(rawDt, 0.1), runnerDist);
+  crowd.update(Math.min(rawDt, 0.1), runnerDist, camera.position);
   race.update(now / 1000, rawDt, runnerDist, workout ? workout.elapsed : 0, state !== 'setup');
   world.update(now / 1000, runnerDist);
   renderer.info.reset();
   pixel.render(scene, camera);
 
-  if (state !== 'setup') {
+  if (state !== 'setup' && !tour) {
+    saveAcc += rawDt;
+    autosave();
     hudAcc += rawDt;
     if (hudAcc > 0.25) {
       hudAcc = 0;
       updateHud();
-    }
-    mmAcc += rawDt;
-    if (mmAcc > 0.5) {
-      mmAcc = 0;
-      drawMinimap(pos);
     }
   }
 
@@ -1136,8 +1319,14 @@ function frame(now) {
     const fps = fpsFrames / fpsTime;
     window.__stats.fps = fps;
     if (statsEl) statsEl.textContent = `${fps.toFixed(0)} fps · dpr ${pixelRatio} · px ${pixel.pixelSize()} (${pixel.low}) · ${renderer.info.render.calls} draws · ${renderer.info.render.triangles} tris`;
-    if (fps < 45 && (pixel.enabled ? pixel.extra < 2 && !params.has('px') : pixelRatio > 1)) {
+    if (fps < 45 && !params.has('hq') && (pixel.enabled ? pixel.extra < 2 && !params.has('px') : pixelRatio > 1)) {
       if (++lowFps >= 2) {
+        // primeiro encurta o trecho com detalhe fino, que é o que mais pesa
+        if (QUALITY.reach > 0.5) {
+          QUALITY.reach = QUALITY.reach > 0.8 ? 0.72 : 0.5;
+          QUALITY.version++;
+          lowFps = 0;
+        } else {
         // no visual 16-bit, pixel um pouco maior alivia o aparelho sem borrar
         if (pixel.enabled) pixel.extra++;
         else {
@@ -1146,6 +1335,7 @@ function frame(now) {
         }
         resize();
         lowFps = 0;
+        }
       }
     } else lowFps = 0;
     fpsFrames = 0;
@@ -1153,8 +1343,35 @@ function frame(now) {
   }
 }
 
+// O plano de treino é só da dona do app: vem num arquivo cifrado e abre com o código dela (js/owner.js).
+function showOwner(data) {
+  setPlans(data);
+  planIdx = { run: null, bike: null };
+  $('codeBox').hidden = !!data;
+  document.body.classList.toggle('visitor', !data);
+}
+showOwner(null);
 renderSetup();
 requestAnimationFrame(frame);
+offerOpen();
+unlock().then((data) => {
+  if (!data) return;
+  showOwner(data);
+  if (state === 'setup') renderPlan();
+});
+$('codeOpen').addEventListener('click', () => {
+  $('codeForm').hidden = !$('codeForm').hidden;
+  if (!$('codeForm').hidden) $('code').focus();
+});
+$('codeForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const data = await tryCode($('code').value);
+  $('codeMsg').textContent = data ? '' : 'Código não confere. Veja se copiou inteiro.';
+  if (!data) return;
+  showOwner(data);
+  renderPlan();
+  $('setup').scrollTo({ top: 0, behavior: 'smooth' });
+});
 
 if (SHOW_STATS) {
   window.__dbg = {
@@ -1162,6 +1379,8 @@ if (SHOW_STATS) {
     get workout() { return workout; },
     get world() { return world; },
     get dist() { return runnerDist; },
+    get state() { return state; },
+    arrival, QUALITY,
     jump(m) { runnerDist = m; camPos.set(0, 0, 0); },
   };
 }

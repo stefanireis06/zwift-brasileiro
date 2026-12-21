@@ -13,7 +13,7 @@
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
   <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/app.css?v=17">
+  <link rel="stylesheet" href="css/app.css?v=18">
   <title>Rolê de Casa</title>
 </head>
 <body>
@@ -89,6 +89,7 @@
       <div class="block">
         <p class="label">Cenário</p>
         <div id="scenes" class="cards"></div>
+        <button id="tourBtn" class="add tour-btn">Passear por este cenário</button>
       </div>
 
       <div class="block">
@@ -119,6 +120,14 @@
       <p id="installHint" class="note center" hidden>
         Para abrir em tela cheia, toque em Compartilhar e depois em Adicionar à Tela de Início.
       </p>
+      <div id="codeBox" class="code-box" hidden>
+        <button id="codeOpen" class="link" type="button">Tenho um código de treino</button>
+        <form id="codeForm" hidden>
+          <input id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de treino">
+          <button class="plan-load" type="submit">Abrir</button>
+        </form>
+        <p id="codeMsg" class="note" role="status"></p>
+      </div>
     </div>
     <div class="dock">
       <button id="start" class="primary">Começar</button>
@@ -156,7 +165,6 @@
         <span class="label">km/h</span>
         <span id="hSpeed" class="hero-num">0,0</span>
       </div>
-      <canvas id="minimap" width="160" height="160" aria-hidden="true"></canvas>
       <dl class="stats">
         <div><dt id="hPaceLabel">ritmo</dt><dd id="hPace">–:––</dd></div>
         <div><dt>tempo</dt><dd id="hTime">0:00</dd></div>
@@ -182,6 +190,31 @@
       <button id="stop" class="icon-btn" aria-label="Encerrar treino"><svg><use href="#i-stop"/></svg></button>
     </div>
   </section>
+
+  <div class="plate" id="plate" hidden></div>
+  <div id="tourUi" class="tour" hidden><button id="tourEnd" class="secondary">Sair do passeio</button></div>
+
+  <div id="open" class="modal" hidden>
+    <div class="card">
+      <p>Você tem um treino aberto</p>
+      <p id="openText" class="note"></p>
+      <div class="actions">
+        <button id="openSave" class="secondary">Guardar assim</button>
+        <button id="openGo" class="primary">Continuar</button>
+      </div>
+      <button id="openDrop" class="link">Descartar</button>
+    </div>
+  </div>
+
+  <div id="away" class="modal" hidden>
+    <div class="card">
+      <p id="awayText"></p>
+      <div class="actions">
+        <button id="awayNo" class="secondary">Não, parei</button>
+        <button id="awayYes" class="primary">Sim, somar</button>
+      </div>
+    </div>
+  </div>
 
   <div id="confirm" class="modal" hidden>
     <div class="card">
@@ -224,6 +257,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=17"></script>
+  <script type="module" src="js/main.js?v=18"></script>
 </body>
 </html>

@@ -4,6 +4,8 @@ import { buildCorridor, lambert, geo } from './corridor.js';
 import { buildings, trees, lamps, people, shrubs, verge, placeAt, box } from './props.js';
 import { facadeMat } from './facade.js';
 import { mat, bx, glassMat, slantBox } from './arch.js';
+import { tuftGeo } from './plants.js';
+import { jockey, usina, estacaoVL, pronto } from './marcos3.js';
 
 // Ciclovia do Rio Pinheiros: margem oeste, do Villa-Lobos à Ponte João Dias (10 km) e volta.
 // Indo para o sul, o rio fica à esquerda; à direita, a linha do trem e a Marginal.
@@ -15,6 +17,7 @@ export const PINHEIROS = {
   name: 'Ciclovia do Rio Pinheiros',
   mode: 'bike',
   lapKm: 20,
+  hora: 'luzes da noite',
   goalKm: 20,
   short: 'idas e voltas',
   meta: 'Villa-Lobos à Ponte João Dias, 20 km ida e volta',
@@ -39,26 +42,27 @@ function spec() {
     oneWay: 10000,
     points: AXIS,
     lane: 1.2,
-    palette: { sky: '#79b2df', horizon: '#ece9dc', fog: '#e3e1d4', ground: '#86a45c', sun: '#ffeccb', hemiGround: '#8a9a62' },
+    palette: { sky: '#36478c', horizon: '#ff9f7a', fog: '#b98a92', ground: '#6f8a5a', sun: '#ffb084', hemiSky: '#b0b0e4', hemiGround: '#74706c' },
+    sunPos: [-0.88, 0.34, 0.3], sunGlow: 0.7, sunI: 1.8, hemi: 1.35, night: 1,
     fogNear: 90, fogFar: 1100, ahead: 900,
     update: (t) => placeCabins(t),
     bands: [
-      { from: -2.2, to: 2.2, color: '#b5483a', y: 0.025 },
-      { from: 2.2, to: 5, color: '#8fb05f', y: 0.0 },
+      { from: -2.2, to: 2.2, color: '#b5483a', tex: 'path', texM: 4, y: 0.025 },
+      { from: 2.2, to: 5, color: '#8fb05f', tex: 'grass', texM: 8, y: 0.0 },
       // o rio, com margem de pedra
       { from: RIVER[0], to: RIVER[0] + 1.5, color: '#b9b2a2', y: 0.0 },
       { from: RIVER[0] + 1.5, to: RIVER[1] - 1.5, color: '#4f8a8c', y: -0.18, emissive: '#0f3a3c', emissiveI: 0.3, step: 16 },
       { from: RIVER[1] - 1.5, to: RIVER[1], color: '#b9b2a2', y: 0.0 },
-      { from: RIVER[1], to: RIVER[1] + 6, color: '#86a45c', y: 0.0 },
-      { from: RIVER[1] + 6, to: RIVER[1] + 30, color: '#55575a', y: 0.01 },
+      { from: RIVER[1], to: RIVER[1] + 6, color: '#86a45c', tex: 'grass', texM: 8, y: 0.0 },
+      { from: RIVER[1] + 6, to: RIVER[1] + 30, color: '#55575a', tex: 'asphalt', texM: 9, y: 0.01 },
       // à direita: canteiro, trilhos da linha 9 e a Marginal
-      { from: -2.2, to: -6, color: '#8fb05f', y: 0.0 },
+      { from: -2.2, to: -6, color: '#8fb05f', tex: 'grass', texM: 8, y: 0.0 },
       { from: -6, to: -13, color: '#8d857a', y: 0.03 },
       { from: -8.4, to: -8.0, color: '#4a4440', y: 0.06 },
       { from: -11.0, to: -10.6, color: '#4a4440', y: 0.06 },
-      { from: -13, to: -16, color: '#86a45c', y: 0.0 },
-      { from: -16, to: -40, color: '#55575a', y: 0.01 },
-      { from: -40, to: -46, color: '#cfc7b6', y: 0.03 },
+      { from: -13, to: -16, color: '#86a45c', tex: 'grass', texM: 8, y: 0.0 },
+      { from: -16, to: -40, color: '#55575a', tex: 'asphalt', texM: 9, y: 0.01 },
+      { from: -40, to: -46, color: '#cfc7b6', tex: 'slab', texM: 5, y: 0.03 },
     ],
     props: [
       trees({ every: 11, offset: [3.2, 4.2], sides: [1], prob: 0.6, size: [1.8, 3], trunk: [2, 3.5], salt: 13 }),
@@ -67,8 +71,8 @@ function spec() {
       shrubs({ every: 5, offset: [3.6, 4.4], sides: [-1], prob: 0.5, colors: ['#e05a8a', '#f2c84b', '#8f6ad8'] }),
       lamps({ every: 45, offset: [2.7, 2.7], sides: [-1], height: 5 }),
       // margem oeste: prédios médios; leste: torres de vidro
-      buildings({ every: 26, offset: [54, 70], h: [22, 50], sides: [-1], colors: west, styles: ['grid', 'balcony'], clearance: 30, skip: (s) => s < 340 }), // Villa-Lobos no começo
-      buildings({ every: 22, offset: [130, 150], h: [50, 120], w: [22, 34], d: [22, 30], sides: [1], salt: 31, colors: glass, styles: ['tall', 'band'], clearance: 40 }),
+      buildings({ every: 26, offset: [54, 70], h: [22, 50], sides: [-1], colors: west, styles: ['grid', 'balcony'], clearance: 30, skip: (s) => s < 340 || (s > 5555 && s < 5665) }), // Villa-Lobos no começo
+      buildings({ every: 22, offset: [130, 150], h: [50, 120], w: [22, 34], d: [22, 30], sides: [1], salt: 31, skip: (s) => s > 4190 && s < 4420, colors: glass, styles: ['tall', 'band'], clearance: 40 }),
       buildings({ every: 30, offset: [170, 260], h: [30, 70], sides: [1], salt: 37, colors: west, styles: ['grid', 'band'], clearance: 40 }),
       trains(),
     ],
@@ -80,24 +84,15 @@ function spec() {
       ...BRIDGES.map(([name, s]) => ({ name, s, build: (ctx) => (s === 1300 ? ponteUSP(ctx, s) : bridge(ctx, s, name)) })),
       { name: 'Jockey Club', s: 4300, build: (ctx, s) => {
         const g = new THREE.Group();
-        g.add(box(120, 10, 26, facadeMat('#efe7d4', { style: 'arch', ground: 4 })));
-        const roof = box(124, 1.2, 32, lambert('#4a7f9a'), 0, 10);
-        g.add(roof);
+        g.add(pronto(jockey()));
         const track = new THREE.Mesh(new THREE.RingGeometry(60, 70, 40).rotateX(-Math.PI / 2), lambert('#c9a77a'));
-        track.scale.z = 0.5;
-        track.position.set(0, 0.05, -50);
+        track.scale.set(0.6, 1, 1.4);
+        track.position.set(-62, 0.05, 0);
         g.add(track);
-        placeAt(ctx, g, s, 150).rotation.y += Math.PI / 2;
+        placeAt(ctx, g, s, 136).rotation.y += Math.PI;
       } },
       { name: 'Usina de Traição', s: 5600, build: (ctx, s) => {
-        const g = new THREE.Group();
-        const brick = lambert('#b0654a');
-        g.add(box(30, 14, 40, brick));
-        const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 24, 6, 4).rotateY(Math.PI / 4), lambert('#6e3f30'));
-        roof.scale.set(0.9, 1, 1.2);
-        roof.position.y = 17;
-        g.add(roof, box(6, 24, 6, brick, 18, 0, 14));
-        placeAt(ctx, g, s, -62);
+        placeAt(ctx, pronto(usina()), s, -62);
       } },
       { name: 'Ponte Estaiada', s: 7000, build: (ctx, s) => estaiada(ctx, s) },
       { name: 'Torres da Berrini', s: 7600, build: (ctx, s) => berrini(ctx, s) },
@@ -318,7 +313,7 @@ function villaLobos() {
   // bosque: copas lisas, com ipês amarelos e rosas no meio
   const n = 150;
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.45, 1, 6).translate(0, 0.5, 0), mat('#6a5240'), n);
-  const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 10), mat('#ffffff'), n);
+  const crowns = new THREE.InstancedMesh(tuftGeo(11, 42).clone().scale(2, 2, 2), new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true }), n);
   const greens = ['#4f8a3a', '#5f9a48', '#3f7a32', '#6fa452', '#4f8a3a', '#5f9a48', '#f2c84b', '#e88fb4'];
   let seed = 5;
   const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -462,11 +457,9 @@ function placeCabins(t) {
 function estacao(ctx, s) {
   const g = new THREE.Group();
   const white = mat('#ecebe6'), dark = mat('#3b4a52');
-  bx(g, 2.6, 1.0, 60, mat('#bdb6a8'), 0, 0, 0); // plataforma
-  for (let z = -27; z <= 27; z += 9) bx(g, 0.3, 4.2, 0.3, dark, -0.6, 1, z);
-  bx(g, 4.2, 0.35, 62, mat('#2f6a8a'), 0, 5.2, 0); // cobertura
+  g.add(pronto(estacaoVL()));
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.1), new THREE.MeshBasicMaterial({ map: signTexture('VILLA-LOBOS–JAGUARÉ', { bg: '#1f3f6a', fg: '#ffffff', w: 768, h: 112, size: 56 }), side: THREE.DoubleSide }));
-  sign.position.set(1.4, 3.8, 0);
+  sign.position.set(2.5, 3.7, 0);
   sign.rotation.y = Math.PI / 2;
   g.add(sign);
   // passarela: torre de escada na plataforma, vão sobre a Marginal e rampa no parque
@@ -516,7 +509,7 @@ function estaiada(ctx, s) {
 // Trem da linha 9 passando de vez em quando nos trilhos ao lado
 function trains() {
   return {
-    every: 900, offset: [9.5, 9.5], sides: [-1], salt: 97, jitter: 0.3,
+    every: 900, offset: [9.5, 9.5], sides: [-1], skip: (s) => s < 420 || (s > 5400 && s < 5760), salt: 97, jitter: 0.3,
     parts: [
       { geo: geo.box(), mat: lambert('#d8dcde'), cap: 40 },
       { geo: geo.box(), mat: lambert('#3e6fa8'), cap: 40 },

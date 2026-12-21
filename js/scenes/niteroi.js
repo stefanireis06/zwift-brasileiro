@@ -1,9 +1,10 @@
 import * as THREE from '../../vendor/three.min.js';
 import { textTex } from '../pixel.js';
 import { buildCorridor, lambert } from './corridor.js';
-import { buildings, trees, palms, lamps, people, umbrellas, verge, shrubs, placeAt, box, mound, cristo } from './props.js';
+import { buildings, trees, palms, lamps, people, umbrellas, verge, shrubs, street, placeAt, box, mound, cristo } from './props.js';
+import { PREDIOS_ORLA, PREDIOS_BAIXOS, CASAS_BAIRRO, igreja } from './marcos2.js';
 
-// Niterói ao pôr do sol, pela rota do Strava da Stefani: de Icaraí, pela Estrada Fróes, São Francisco
+// Niterói ao pôr do sol,: de Icaraí, pela Estrada Fróes, São Francisco
 // e Charitas, pelo túnel Charitas–Cafubá e pela avenida de Piratininga até o Tibau (≈9,9 km) e volta.
 // Eixo tirado do GPX (x = leste, z = sul, em metros a partir do começo da rota).
 // Fim de tarde de verão: sol baixo a oeste, atrás do Rio, céu laranja e lilás.
@@ -16,9 +17,10 @@ export const NITEROI = {
   name: 'Niterói ao pôr do sol',
   mode: 'bike',
   lapKm: 19.8,
+  hora: 'pôr do sol',
   goalKm: 20,
   short: 'idas e voltas',
-  meta: 'sua rota do Strava, Icaraí ao Tibau',
+  meta: 'Icaraí ao Tibau, 20 km ida e volta',
   shape: AXIS,
   closedShape: false,
   build: (scene) => buildCorridor(scene, spec()),
@@ -46,30 +48,30 @@ function spec() {
     // céu laranja embaixo, lilás em cima; luz quente e baixa; sombras compridas e lilases
     palette: { sky: '#6c74b8', horizon: '#ffa266', fog: '#f0a582', ground: '#7d8c58', sun: '#ffb06a', hemiSky: '#e0b2d4', hemiGround: '#7a5f62' },
     sunPos: SUN.map((v) => v * 400),
-    sunGlow: 1,
+    sunGlow: 1, night: 0.8,
     sunI: 2.3,
     hemi: 1.25,
     fogNear: 380, fogFar: 3200, ahead: 900,
     groundY: -0.3,
     bands: [
       // ciclovia vermelha no meio
-      { from: -2.2, to: 2.2, color: '#b8483a', y: 0.025 },
+      { from: -2.2, to: 2.2, color: '#b8483a', tex: 'path', texM: 4, y: 0.025 },
       // lado esquerdo: canteiro, avenida e calçada dos prédios (fora do túnel)
-      { s: [0, TUNNEL[0]], from: 2.2, to: 5, color: '#cfc7b4', y: 0.02 },
-      { s: [0, TUNNEL[0]], from: 5, to: 20, color: '#55545a', y: 0.01 },
-      { s: [0, TUNNEL[0]], from: 20, to: 27, color: '#d6cbb6', y: 0.03 },
-      { s: [TUNNEL[1], ONE], from: 2.2, to: 5, color: '#cfc7b4', y: 0.02 },
-      { s: [TUNNEL[1], ONE], from: 5, to: 18, color: '#55545a', y: 0.01 },
-      { s: [TUNNEL[1], ONE], from: 18, to: 24, color: '#d6cbb6', y: 0.03 },
+      { s: [0, TUNNEL[0]], from: 2.2, to: 5, color: '#cfc7b4', tex: 'slab', texM: 5, y: 0.02 },
+      { s: [0, TUNNEL[0]], from: 5, to: 20, color: '#55545a', tex: 'asphalt', texM: 9, y: 0.01 },
+      { s: [0, TUNNEL[0]], from: 20, to: 27, color: '#d6cbb6', tex: 'slab', texM: 5, y: 0.03 },
+      { s: [TUNNEL[1], ONE], from: 2.2, to: 5, color: '#cfc7b4', tex: 'slab', texM: 5, y: 0.02 },
+      { s: [TUNNEL[1], ONE], from: 5, to: 18, color: '#55545a', tex: 'asphalt', texM: 9, y: 0.01 },
+      { s: [TUNNEL[1], ONE], from: 18, to: 24, color: '#d6cbb6', tex: 'slab', texM: 5, y: 0.03 },
       // praias: calçadão de pedra portuguesa clara, areia, espuma; a baía é a água de fundo
-      { s: ICARAI, from: -2.2, to: -9, color: '#e8ddc8', y: 0.02 },
-      { s: ICARAI, from: -9, to: -40, color: '#ecd3a8', y: -0.05, step: 16 },
+      { s: ICARAI, from: -2.2, to: -9, color: '#e8ddc8', tex: 'slab', texM: 5, y: 0.02 },
+      { s: ICARAI, from: -9, to: -40, color: '#ecd3a8', tex: 'sand', texM: 6, y: -0.05, step: 16 },
       { s: ICARAI, from: -39, to: -43, color: '#f6e8de', y: -0.16, step: 16 },
-      { s: SAOF, from: -2.2, to: -8, color: '#e8ddc8', y: 0.02 },
-      { s: SAOF, from: -8, to: -40, color: '#ecd3a8', y: -0.05, step: 16 },
+      { s: SAOF, from: -2.2, to: -8, color: '#e8ddc8', tex: 'slab', texM: 5, y: 0.02 },
+      { s: SAOF, from: -8, to: -40, color: '#ecd3a8', tex: 'sand', texM: 6, y: -0.05, step: 16 },
       { s: SAOF, from: -39, to: -43, color: '#f6e8de', y: -0.16, step: 16 },
-      { s: CHARITAS, from: -2.2, to: -8, color: '#e8ddc8', y: 0.02 },
-      { s: CHARITAS, from: -8, to: -34, color: '#ecd3a8', y: -0.05, step: 16 },
+      { s: CHARITAS, from: -2.2, to: -8, color: '#e8ddc8', tex: 'slab', texM: 5, y: 0.02 },
+      { s: CHARITAS, from: -8, to: -34, color: '#ecd3a8', tex: 'sand', texM: 6, y: -0.05, step: 16 },
       { s: CHARITAS, from: -33, to: -37, color: '#f6e8de', y: -0.16, step: 16 },
       // a baía junto à costa (o resto da baía é um polígono, ver water())
       { s: ICARAI, from: -42, to: -900, ...SEA },
@@ -77,31 +79,31 @@ function spec() {
       { s: SAOF, from: -42, to: -900, ...SEA },
       { s: CHARITAS, from: -36, to: -700, ...SEA },
       // Estrada Fróes: costão de pedra e mato entre a pista e a baía
-      { s: FROES, from: -2.2, to: -6, color: '#cfc7b4', y: 0.02 },
+      { s: FROES, from: -2.2, to: -6, color: '#cfc7b4', tex: 'slab', texM: 5, y: 0.02 },
       { s: FROES, from: -6, to: -16, color: '#6f7d4c', y: 0.0, yTo: -1.5, step: 12 },
       { s: FROES, from: -16, to: -28, color: '#8a7a76', y: -1.5, yTo: -0.3, step: 12 },
       // depois do túnel: dos dois lados é bairro; no fim, brejo e a lagoa à direita
-      { s: [TUNNEL[1], ONE], from: -2.2, to: -5, color: '#cfc7b4', y: 0.02 },
-      { s: [TUNNEL[1], PIRA[0]], from: -5, to: -16, color: '#55545a', y: 0.01 },
-      { s: [TUNNEL[1], PIRA[0]], from: -16, to: -22, color: '#d6cbb6', y: 0.03 },
-      { s: PIRA, from: -5, to: -60, color: '#7d8f52', y: 0.0, step: 16 },
-      { s: PIRA, from: -60, to: -110, color: '#6a7d4a', y: 0.0, step: 16 },
+      { s: [TUNNEL[1], ONE], from: -2.2, to: -5, color: '#cfc7b4', tex: 'slab', texM: 5, y: 0.02 },
+      { s: [TUNNEL[1], PIRA[0]], from: -5, to: -16, color: '#55545a', tex: 'asphalt', texM: 9, y: 0.01 },
+      { s: [TUNNEL[1], PIRA[0]], from: -16, to: -22, color: '#d6cbb6', tex: 'slab', texM: 5, y: 0.03 },
+      { s: PIRA, from: -5, to: -60, color: '#7d8f52', tex: 'grass', texM: 8, y: 0.0, step: 16 },
+      { s: PIRA, from: -60, to: -110, color: '#6a7d4a', tex: 'grass', texM: 8, y: 0.0, step: 16 },
     ],
     props: [
       // Icaraí: paredão de prédios altos na frente da praia, coqueiros no calçadão, barracas e gente na areia
-      buildings({ every: 24, offset: [34, 40], h: [30, 60], w: [18, 26], d: [16, 22], sides: [1], colors: tall, styles: ['balcony', 'grid'], clearance: 24, skip: (s) => !inR(s, ICARAI) }),
+      street(PREDIOS_ORLA, { key: 'orla', front: 27.6, sides: [1], salt: 49, skip: (s) => !inR(s, ICARAI), reach: 130 }),
       buildings({ every: 30, offset: [70, 110], h: [24, 50], sides: [1], salt: 9, colors: tall, styles: ['balcony', 'band'], clearance: 30, skip: (s) => !inR(s, ICARAI) && !inR(s, CHARITAS) }),
       palms({ every: 16, offset: [6, 8], sides: [-1], prob: 0.85, skip: (s) => !beach(s) }),
       umbrellas({ every: 12, offset: [14, 34], prob: 0.35, skip: (s) => !inR(s, ICARAI) }),
       people({ every: 26, offset: [12, 34], prob: 0.5, sides: [-1], skip: (s) => !beach(s) }),
       // São Francisco e Charitas: casas e prédios baixos, morros com mata atrás
-      buildings({ every: 20, offset: [30, 36], h: [8, 20], w: [12, 18], d: [12, 16], sides: [1], salt: 15, colors: low, styles: ['balcony', 'grid'], clearance: 22, skip: (s) => !inR(s, SAOF) && !inR(s, CHARITAS) }),
+      street(PREDIOS_BAIXOS, { key: 'baixos', front: 27.6, sides: [1], salt: 50, skip: (s) => !inR(s, SAOF) && !inR(s, CHARITAS) }),
       // Estrada Fróes: mata dos dois lados do morro, sem prédio
       trees({ every: 9, offset: [8, 60], sides: [1], prob: 0.8, salt: 21, skip: (s) => !inR(s, FROES), colors: ['#3f6a3a', '#4f7a40', '#5f8a48', '#6f8f4a', '#2f5a34'] }),
       trees({ every: 14, offset: [5, 14], sides: [-1], prob: 0.5, salt: 22, skip: (s) => !inR(s, FROES), colors: ['#4f7a40', '#5f8a48', '#6f8f4a'] }),
       // depois do túnel: Cafubá e Piratininga, casas baixas, árvores de rua e coqueiros
-      buildings({ every: 18, offset: [28, 34], h: [6, 14], w: [10, 16], d: [10, 14], sides: [1, -1], salt: 33, colors: low, styles: ['grid', 'balcony'], clearance: 20, skip: (s) => !inR(s, CAFUBA) }),
-      buildings({ every: 18, offset: [28, 34], h: [6, 12], w: [10, 16], d: [10, 14], sides: [1], salt: 35, colors: low, styles: ['grid', 'balcony'], clearance: 20, skip: (s) => !inR(s, PIRA) }),
+      street(CASAS_BAIRRO, { key: 'bairro', front: 24.6, sides: [1, -1], salt: 51, skip: (s) => !inR(s, CAFUBA) }),
+      street(CASAS_BAIRRO, { key: 'bairro', front: 24.6, sides: [1], salt: 52, skip: (s) => !inR(s, PIRA) }),
       trees({ every: 16, offset: [6, 9], sides: [1, -1], prob: 0.7, salt: 27, skip: (s) => s < TUNNEL[1], colors: ['#4f7a40', '#5f8a48', '#6f8f4a', '#e88fb4'] }),
       palms({ every: 22, offset: [20, 90], sides: [-1], prob: 0.7, salt: 29, height: [8, 12], skip: (s) => !inR(s, PIRA) }),
       verge({ every: 3, offset: [3, 5], sides: [-1], prob: 0.6, salt: 31, cap: 500, skip: (s) => !inR(s, PIRA) && !inR(s, FROES) }),
@@ -126,7 +128,7 @@ function spec() {
           b.rotation.y += 0.4 + (i % 4) * 0.3;
         }
       } },
-      { name: 'Igreja de São Francisco Xavier', s: 3060, build: (ctx, s) => placeAt(ctx, igrejaSF(), s, -30) },
+      { name: 'Igreja de São Francisco Xavier', s: 3060, build: (ctx, s) => placeAt(ctx, igreja({ torres: 1, W: 13, D: 22, trim: '#6f9ac4', porta: '#2f5d8a', seed: 97 }).mesh(true), s, -20) },
       { name: 'Praia de Charitas', s: 3380, build: () => {} },
       { name: 'Estação Hidroviária de Charitas', s: 3790, build: (ctx, s) => placeAt(ctx, charitas(), s, -80) },
       { name: 'Túnel Charitas–Cafubá', s: TUNNEL[0], build: (ctx) => tunnel(ctx) },
@@ -348,33 +350,6 @@ function itapuca() {
   c.position.set(-7, 0, -4);
   g.add(a, b, c);
   return g;
-}
-
-function igrejaSF() {
-  // Igreja de São Francisco Xavier (séc. XVII): capela branca de frontão triangular, torre única com cúpula,
-  // portas e janelas com moldura azul, na beira da praia de São Francisco
-  const g = new THREE.Group();
-  const white = lambert('#f6f2ea'), blue = lambert('#3d6a9a'), roofM = lambert('#b8583c');
-  g.add(box(10, 8, 18, white));
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 7.4, 3.6, 4, 1).rotateY(Math.PI / 4), roofM);
-  roof.scale.set(1, 1, 1.8);
-  roof.position.y = 9.8;
-  g.add(roof);
-  const front = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-5, 0), new THREE.Vector2(5, 0), new THREE.Vector2(0, 4)])), white);
-  front.position.set(0, 8, 9.01);
-  g.add(front);
-  g.add(box(4.4, 14, 4.4, white, 6.8, 0, 6.8));
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), white);
-  dome.position.set(6.8, 14, 6.8);
-  g.add(dome);
-  const cross = box(0.2, 1.6, 0.2, blue, 6.8, 16.3, 6.8);
-  g.add(cross, box(0.9, 0.2, 0.2, blue, 6.8, 17.2, 6.8));
-  g.add(box(2.4, 3.6, 0.2, blue, 0, 0, 9.1));
-  for (const x of [-3, 3]) g.add(box(1.2, 1.8, 0.2, blue, x, 4.4, 9.1));
-  g.rotation.y = Math.PI / 2;
-  const wrap = new THREE.Group();
-  wrap.add(g);
-  return wrap;
 }
 
 function charitas() {

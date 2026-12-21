@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.min.js';
 
-// Visual 16-bit limpo (direção aprovada pela Stefani em 21/12/2026):
+// Visual 16-bit limpo:
 // - a cena 3D é desenhada numa imagem pequena e ampliada sem suavizar (pixel grosso)
 // - as cores caem numa paleta própria, quente e macia, sem dithering
 // - um traço fino escuro, tirado da profundidade, só no que está perto da câmera; some com a distância

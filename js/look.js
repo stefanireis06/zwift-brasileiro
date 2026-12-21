@@ -9,6 +9,8 @@ import * as THREE from '../vendor/three.min.js';
 
 export const SUN_DIR = new THREE.Vector3(-400, 300, 200).normalize();
 export const TIME = { value: 0 };
+// Folga do aparelho: se ficar lento, o main.js diminui o alcance do detalhe e desliga as sombras.
+export const QUALITY = { reach: 1, version: 0 };
 
 let installed = false;
 export function installLook() {
@@ -39,10 +41,16 @@ export function installLook() {
 
   const L = THREE.ShaderLib.lambert;
   L.vertexShader = L.vertexShader
-    .replace('void main() {', 'varying float vWY;\nvoid main() {')
+    .replace('void main() {', 'varying float vWY;\n#ifdef BLOCKS\nvarying vec3 vBP;\nvarying vec3 vBN;\n#endif\nvoid main() {')
     .replace(
       '#include <project_vertex>',
       `#include <project_vertex>
+      #ifdef BLOCKS
+        vBP = position; vBN = normal;
+        #ifdef USE_INSTANCING
+          vBP *= vec3( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ), length( instanceMatrix[2].xyz ) );
+        #endif
+      #endif
       vec4 lookW = vec4( transformed, 1.0 );
       #ifdef USE_INSTANCING
         lookW = instanceMatrix * lookW;
@@ -50,7 +58,21 @@ export function installLook() {
       vWY = ( modelMatrix * lookW ).y;`
     );
   L.fragmentShader = L.fragmentShader
-    .replace('void main() {', 'varying float vWY;\nvoid main() {')
+    .replace('void main() {', 'varying float vWY;\n#ifdef BLOCKS\nvarying vec3 vBP;\nvarying vec3 vBN;\n#endif\nvoid main() {')
+    // parede em blocos com tons próximos (alvenaria), só de perto: de longe viraria chiado no pixel
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      #ifdef BLOCKS
+      if ( abs( vBN.y ) < 0.5 ) {
+        float bu = abs( vBN.x ) > 0.5 ? vBP.z : vBP.x;
+        float row = floor( vBP.y / 0.55 + 0.01 );
+        vec2 bc = vec2( floor( bu / 1.25 + 0.5 * mod( row, 2.0 ) ), row );
+        float bh = fract( sin( dot( bc, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+        diffuseColor.rgb *= 1.0 + ( bh - 0.55 ) * 0.17 * ( 1.0 - smoothstep( 35.0, 85.0, length( vViewPosition ) ) );
+      }
+      #endif`
+    )
     .replace(
       '#include <opaque_fragment>',
       `{
@@ -106,9 +128,9 @@ export function setupShadows(renderer, scene, root) {
   });
   if (!sun) return null;
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(2048, 2048);
   const c = sun.shadow.camera;
-  c.left = -34; c.right = 34; c.top = 34; c.bottom = -34; c.near = 10; c.far = 420;
+  c.left = -56; c.right = 56; c.top = 56; c.bottom = -56; c.near = 10; c.far = 420;
   c.updateProjectionMatrix();
   sun.shadow.bias = -0.0008;
   sun.shadow.normalBias = 0.04;
@@ -135,7 +157,7 @@ export function setupShadows(renderer, scene, root) {
     // instâncias espalhadas pelo mapa inteiro custariam caro no passe de sombra
     const g = o.geometry;
     const tris = ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1);
-    o.castShadow = !flat && !huge && tris < 40000;
+    o.castShadow = o.userData.noCast ? false : o.userData.cast || (!flat && !huge && tris < 40000);
   });
   return sun;
 }

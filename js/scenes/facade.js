@@ -26,32 +26,19 @@ function facadeTexture(style) {
       rnd(); rnd();
       const glass = 'hsl(205, 16%, 42%)';
       g.fillStyle = glass;
+      const R = (c2, a2, b2, w2, h2) => { g.fillStyle = c2; g.fillRect(x + a2, y + b2, w2, h2); };
+      const light = 'rgba(235,245,248,0.55)', shade = 'rgba(40,30,50,0.28)', trim = '#fffdf6';
       if (style === 'band') {
-        g.fillRect(x, y + 18, S, 30);
-        g.fillStyle = 'rgba(255,255,255,0.35)';
-        g.fillRect(x + S - 3, y + 18, 3, 30);
+        R(shade, 0, 14, S, 4); R(glass, 0, 18, S, 28); R(light, 6, 20, 14, 10); R(trim, 0, 46, S, 5); R(shade, 0, 51, S, 3); R(trim, S - 4, 14, 4, 34);
       } else if (style === 'tall') {
-        g.fillRect(x + 22, y + 6, 20, 50);
+        R(trim, 18, 2, 28, 58); R(glass, 22, 6, 20, 50); R(trim, 30, 6, 4, 50); R(trim, 22, 26, 20, 3); R(shade, 22, 6, 20, 4); R('rgba(255,255,255,0.7)', 0, 0, 5, S); R(shade, 5, 0, 3, S);
       } else if (style === 'balcony') {
-        g.fillRect(x + 6, y + 8, 52, 38);
-        g.fillStyle = 'rgba(255,255,255,0.92)';
-        g.fillRect(x, y + 40, S, 14); // guarda-corpo da varanda
-        g.fillStyle = 'rgba(0,0,0,0.12)';
-        g.fillRect(x, y + 54, S, 4);
+        R(glass, 6, 6, 52, 40); R(light, 10, 8, 12, 24); R(trim, 31, 6, 3, 40); R(shade, 6, 6, 52, 5); R('#c7dcdd', 0, 38, S, 12); R(trim, 0, 36, S, 3); R(trim, 0, 50, S, 5); R(shade, 0, 55, S, 5);
       } else if (style === 'arch') {
-        g.beginPath();
-        g.moveTo(x + 20, y + 58);
-        g.lineTo(x + 20, y + 26);
-        g.arc(x + 32, y + 26, 12, Math.PI, 0);
-        g.lineTo(x + 44, y + 58);
-        g.closePath();
-        g.fill();
-        g.fillStyle = 'rgba(0,0,0,0.1)';
-        g.fillRect(x, y + 60, S, 4);
+        const arc = (c2, cx, top, r, bot) => { g.fillStyle = c2; g.beginPath(); g.moveTo(x + cx - r, y + bot); g.lineTo(x + cx - r, y + top); g.arc(x + cx, y + top, r, Math.PI, 0); g.lineTo(x + cx + r, y + bot); g.closePath(); g.fill(); };
+        arc(trim, 32, 24, 17, 58); arc(glass, 32, 25, 12, 56); R(trim, 30, 13, 4, 43); R(trim, 20, 34, 24, 3); R(trim, 12, 56, 40, 4); R(shade, 12, 60, 40, 3);
       } else {
-        g.fillRect(x + 12, y + 14, 40, 34);
-        g.fillStyle = 'rgba(0,0,0,0.1)';
-        g.fillRect(x, y + 58, S, 6); // laje
+        R(trim, 9, 10, 46, 42); R(glass, 13, 14, 38, 34); R(light, 16, 16, 10, 14); R(trim, 30, 14, 4, 34); R(shade, 13, 14, 38, 4); R(trim, 6, 50, 52, 5); R(shade, 6, 55, 52, 3);
       }
     }
   }
@@ -71,6 +58,7 @@ export function facadeMat(color = '#ffffff', { style = 'grid', cellW = 3.4, cell
     mat.emissive = new THREE.Color(emissive);
     mat.emissiveIntensity = 0.15;
   }
+  mat.defines = { BLOCKS: 1 };
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uCell = { value: new THREE.Vector2(cellW * 4, cellH * 4) };
     sh.uniforms.uGround = { value: ground };
@@ -95,7 +83,7 @@ export function facadeMat(color = '#ffffff', { style = 'grid', cellW = 3.4, cell
         '#include <map_fragment>',
         `#include <map_fragment>
         // de longe as janelas viram um tom liso da parede: no pixel grosso elas só fariam chiado
-        float fFar = smoothstep( 45.0, 120.0, length( vViewPosition ) );
+        float fFar = smoothstep( 80.0, 210.0, length( vViewPosition ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * vec3( 0.8, 0.8, 0.86 ), fFar );
         if (vRoof > 0.5) diffuseColor.rgb *= 0.78;
         if (uGround > 0.0 && vY < uGround && vRoof < 0.5) diffuseColor.rgb *= vY < uGround * 0.85 ? 0.42 : 0.9;`

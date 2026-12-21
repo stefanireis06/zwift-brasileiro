@@ -1,6 +1,9 @@
 import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, Axis, lambert, geo } from './corridor.js';
-import { buildings, trees, palms, lamps, people, placeAt, box, mound, cristo, M } from './props.js';
+import { buildings, trees, palms, lamps, people, street, placeAt, box, mound, cristo, longe, M } from './props.js';
+import { PREDIOS_ORLA } from './marcos2.js';
+import { estadioRemo, rochedos, pronto, placa, tree, telhado } from './marcos3.js';
+import { Vox, bush } from './vox.js';
 import { mat, bx, windowRow, hipRoof, tileMat } from './arch.js';
 
 // Lagoa Rodrigo de Freitas: volta de 7,5 km pela ciclovia, com a água sempre de um lado
@@ -16,6 +19,7 @@ export const LAGOA = {
   name: 'Lagoa Rodrigo de Freitas',
   mode: 'bike',
   lapKm: 7.5,
+  hora: 'anoitecer',
   goalKm: 15,
   short: 'voltas na Lagoa',
   shape: AXIS,
@@ -48,29 +52,31 @@ function spec() {
     closed: true,
     oneWay: LAP,
     points: AXIS,
-    palette: { sky: '#6fb0e2', horizon: '#eceee4', fog: '#e2e8e2', ground: '#78a052', sun: '#fff0d0', hemiGround: '#7f9a5a' },
+    palette: { sky: '#4a5fa6', horizon: '#ffb48c', fog: '#c9a0a0', ground: '#6f8f56', sun: '#ffc79a', hemiSky: '#c4bfe6', hemiGround: '#7a7a6a' },
+    sunPos: [-0.35, 0.42, -0.85], sunGlow: 0.6, sunI: 1.7, hemi: 1.4, night: 1,
     fogNear: 120, fogFar: 1400, ahead: 900,
     bands: [
       { from: IN * 3.2, to: IN * 1.6, color: '#b9b2a2', y: 0.02 },
-      { from: IN * 1.6, to: OUT * 1.6, color: '#a5473a', y: 0.025 },
-      { from: OUT * 1.6, to: OUT * 3.6, color: '#c9c1b0', y: 0.02 },
-      { from: IN * 3.2, to: IN * 14, color: '#79a453', y: 0.0 },
-      { from: OUT * 3.6, to: OUT * 9, color: '#80a858', y: 0.0 },
-      { from: OUT * 9, to: OUT * 26, color: '#5c5b58', y: 0.01 },
-      { from: OUT * 26, to: OUT * 31, color: '#cbc4b6', y: 0.03 },
+      { from: IN * 1.6, to: OUT * 1.6, color: '#a5473a', tex: 'path', texM: 4, y: 0.025 },
+      { from: OUT * 1.6, to: OUT * 3.6, color: '#c9c1b0', tex: 'slab', texM: 5, y: 0.02 },
+      { from: IN * 3.2, to: IN * 14, color: '#79a453', tex: 'grass', texM: 8, y: 0.0 },
+      { from: OUT * 3.6, to: OUT * 9, color: '#80a858', tex: 'grass', texM: 8, y: 0.0 },
+      { from: OUT * 9, to: OUT * 26, color: '#5c5b58', tex: 'asphalt', texM: 9, y: 0.01 },
+      { from: OUT * 26, to: OUT * 31, color: '#cbc4b6', tex: 'slab', texM: 5, y: 0.03 },
     ],
     props: [
       palms({ every: 26, offset: [6, 9], sides: [IN], prob: 0.55, salt: 12 }),
       trees({ every: 14, offset: [5, 12], sides: [IN], prob: 0.5, size: [2.6, 4.4], salt: 13 }),
       trees({ every: 12, offset: [5, 8], sides: [OUT], prob: 0.7, size: [2.6, 4], salt: 14 }),
       lamps({ every: 40, offset: [3.4, 3.4], sides: [OUT], height: 6 }),
-      buildings({ every: 26, offset: [38, 46], h: [14, 36], w: [16, 24], d: [16, 22], colors: cityCols, sides: [OUT], skip: clear(OUT), styles: ['balcony', 'grid'] }),
-      buildings({ every: 34, offset: [70, 140], h: [20, 48], colors: cityCols, sides: [OUT], salt: 15, styles: ['balcony', 'band'] }),
+      street(PREDIOS_ORLA, { key: 'orla', front: 31.6, sides: [OUT], skip: clear(OUT), salt: 46, reach: 130 }),
+      buildings({ every: 34, offset: [70, 140], h: [20, 48], colors: cityCols, sides: [OUT], salt: 15, styles: ['balcony', 'band'], skip: (s) => s > 3500 && s < 3910 }),
     ],
     landmarks: [
       { name: 'Parque dos Patins', s: 300, build: (ctx, s) => placeAt(ctx, patins(IN), s, IN * 3.4) },
       { name: 'Estádio de Remo', s: 1400, build: (ctx, s) => {
-        placeAt(ctx, remo(OUT), s, IN * 40); // na beira d'água, arquibancada virada para a raia
+        const g = placeAt(ctx, pronto(estadioRemo()), s, IN * 32);
+        if (IN > 0) g.rotation.y += Math.PI; // na beira d'água, arquibancada virada para a raia
         // raias de remo na água, com boias
         const buoys = new THREE.InstancedMesh(new THREE.SphereGeometry(0.35, 8, 6), lambert('#f2c84b'), 7 * 40);
         let k = 0;
@@ -89,6 +95,7 @@ function spec() {
           placeAt(ctx, r, s + 53 + i * 1.9, IN * 80, 0.6);
         }
       } },
+      { name: 'Vista do Cristo', fact: 'o Corcovado do outro lado da água', s: 2080 },
       { name: 'Pedalinhos', s: 2600, build: (ctx, s) => {
         const pier = box(4, 0.4, 30, lambert('#8a6b4a'));
         placeAt(ctx, pier, s, IN * 20, 0).rotation.y += Math.PI / 2;
@@ -98,48 +105,33 @@ function spec() {
           sw.rotation.y += i * 0.9;
         }
       } },
-      { name: 'Parque da Catacumba', s: 3700, build: (ctx, s) => {
+      { name: 'Parque da Catacumba', at: [OUT * 40, 30], s: 3700, build: (ctx, s) => {
         // morro coberto de Mata Atlântica do lado de fora, com o portão do parque
-        const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), lambert('#466f3a'));
-        hill.scale.set(170, 130, 140);
-        hill.position.copy(ctx.axis.at(s, OUT * 200));
-        const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), lambert('#ffffff'), 160);
-        const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
-        let seed = 9;
-        const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-        for (let i = 0; i < 160; i++) {
-          const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 0.9;
-          const x = Math.cos(a) * d, z = Math.sin(a) * d;
-          const y = 130 * Math.sqrt(Math.max(0, 1 - d * d));
-          const k = 6 + r() * 5;
-          m4.compose(new THREE.Vector3(hill.position.x + x * 170, y, hill.position.z + z * 140), q, new THREE.Vector3(k, k * 0.7, k));
-          crowns.setMatrixAt(i, m4);
-          crowns.setColorAt(i, new THREE.Color(['#3f6a34', '#4f7a3c', '#355f2e', '#5a8a44'][i % 4]));
+        const hill = mound(190, 135, '#4f7f42', 3, 0.85);
+        placeAt(ctx, hill, s, OUT * 262, -2);
+        for (let i = 0; i < 16; i++) { // mata na base do morro
+          const a = tree(70 + (i % 4), 6 + (i % 3) * 2, 4.4).mesh(true);
+          placeAt(ctx, a, s - 90 + i * 12, OUT * (Math.abs(i - 7.5) < 2 ? 52 : 37 + (i % 3) * 7));
         }
-        const gate = new THREE.Group();
-        gate.add(box(1.4, 4, 1.4, lambert('#8a7a62'), -5, 0, 0));
-        gate.add(box(1.4, 4, 1.4, lambert('#8a7a62'), 5, 0, 0));
-        gate.add(box(12, 1, 1.6, lambert('#8a7a62'), 0, 4, 0));
-        placeAt(ctx, gate, s, OUT * 14);
-        ctx.group.add(hill, crowns);
+        // portão de pedra com telhado, muro baixo e o nome do parque
+        const v = new Vox(163), P = ['#a39a88', '#b2a996', '#948b7a'];
+        for (const e of [-1, 1]) { for (let k = 0; k < 8; k++) v.add(0, k * 0.7, e * 5.4, 2.2, 0.72, 2.2, P[(k + (e > 0 ? 1 : 0)) % 3], 0.05); telhado(v, 0, 5.6, e * 5.4, 2.6, 2.6, 1.8); v.lit(1.2, 4.2, e * 5.4, 0.4, 0.7, 0.4, '#ffdf9a'); for (let i = 0; i < 14; i++) { v.add(0, 0, e * (7.6 + i * 2), 0.9, 1.5, 1.96, P[i % 3], 0.05); if (i % 3 === 0) bush(v, 1, 0, e * (8 + i * 2), 0.8, 14); } }
+        v.add(0, 4.6, 0, 1.2, 0.9, 9, '#7a5236');
+        const g = pronto(v), n = placa('PARQUE DA CATACUMBA', 7.6, 0.72, '#7a5236');
+        n.position.set(0.65, 5.05, 0);
+        g.add(n);
+        if (OUT > 0) placeAt(ctx, g, s, OUT * 29).rotation.y += Math.PI; else placeAt(ctx, g, s, OUT * 29);
       } },
       { name: 'Corte do Cantagalo', s: 4700, build: (ctx, s) => {
-        // paredão de pedra cortado ao lado da avenida, com mata no alto
-        for (let i = 0; i < 6; i++) {
-          const rock = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), lambert(i % 2 ? '#7d7466' : '#8a8172'));
-          rock.scale.set(38, 34 + (i % 3) * 10, 22);
-          placeAt(ctx, rock, s - 120 + i * 48, OUT * 52, -2);
-          const top = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), lambert('#4f7a3c'));
-          top.scale.set(22, 9, 14);
-          placeAt(ctx, top, s - 120 + i * 48, OUT * 56, 30 + (i % 3) * 9);
-        }
+        // paredão de pedra cortado ao lado da avenida, com mata nas saliências e no alto
+        const rocks = rochedos(['#8a8680', '#7b7873', '#989289', '#6f6d6b', '#a29a8c', '#837c72']);
+        for (let i = 0; i < 9; i++) placeAt(ctx, pronto(rocks[(i * 2) % 5]), s - 54 + i * 13.4, OUT * (30 + (i % 3) * 1.6)).rotation.y += OUT > 0 ? Math.PI : 0;
       } },
       { name: 'Clube Piraquê', s: 6000, build: (ctx, s) => {
         // o clube fica na beira da lagoa, entre a ciclovia e a água (lado de dentro)
         const g = placeAt(ctx, piraque(), s, IN * 14);
         if (IN < 0) g.rotation.y += Math.PI;
       } },
-      { name: 'Vista do Cristo', s: 6900 },
     ],
     decor(ctx) {
       // espelho d'água: polígono do contorno puxado para dentro
@@ -157,16 +149,19 @@ function spec() {
       for (const p of pts) c.add(new THREE.Vector3(p.x, 0, -p.y));
       c.divideScalar(pts.length);
       const around = (ang, dist) => new THREE.Vector3(c.x + Math.cos(ang) * dist, 0, c.z + Math.sin(ang) * dist);
-      const corc = mound(520, 700, '#3f5f37', 2, 0.8);
-      corc.position.copy(around(2.3, 2600));
-      const cr = cristo(2.4);
-      cr.position.copy(corc.position).setY(690);
-      const dois = mound(220, 360, '#4f6b44', 2, 0.8);
+      const ar = '#b78fae';
+      const corc = longe(mound(560, 560, '#3f5f37', 2, 0.8), ar, 0.35);
+      corc.position.copy(around(2.08, 1650));
+      const cr = longe(cristo(7), '#ffd0b0');
+      cr.position.copy(corc.position).setY(552);
+      cr.lookAt(c.x, 552, c.z);
+      ctx.vistas = { 'Vista do Cristo': corc.position.clone().setY(640) };
+      const dois = longe(mound(220, 360, '#4f6b44', 2, 0.8), ar, 0.4);
       dois.position.copy(around(-0.4, 2400));
-      const dois2 = mound(190, 310, '#56744a', 2, 0.8);
+      const dois2 = longe(mound(190, 310, '#56744a', 2, 0.8), ar, 0.45);
       dois2.position.copy(around(-0.2, 2700));
       const ring = [[1.2, 2200, 300], [3.4, 2300, 260], [4.4, 2500, 380], [0.6, 2700, 240]].map(([a, d, h]) => {
-        const m = mound(h * 2, h, '#4a6a40', 2, 0.85);
+        const m = longe(mound(h * 2, h, '#4a6a40', 2, 0.85), ar, 0.5);
         m.position.copy(around(a, d));
         return m;
       });
@@ -176,7 +171,7 @@ function spec() {
 }
 
 function clear(out) {
-  return (s, side) => side === out && ((s > 200 && s < 420) || (s > 1300 && s < 1500) || (s > 4500 && s < 4900) || (s > 5900 && s < 6100));
+  return (s, side) => side === out && ((s > 200 && s < 420) || (s > 1300 && s < 1500) || (s > 3590 && s < 3820) || (s > 4500 && s < 4900) || (s > 5900 && s < 6100));
 }
 
 // Clube Piraquê (aproximado): sede modernista branca com faixas azuis e brises, térreo em pilotis,
@@ -295,31 +290,6 @@ function patins(side) {
       g.add(um, t);
     }
   }
-  return g;
-}
-
-// Estádio de Remo: arquibancada branca em degraus com cobertura em balanço sobre pilares finos,
-// de frente para a raia. A raia fica no lado -x local quando side > 0.
-function remo(side) {
-  const g = new THREE.Group();
-  const sx = side;
-  const white = mat('#f2f0ea'), shade = mat('#d8d2c4');
-  bx(g, 30, 0.3, 112, mat('#d8d0bc'), sx * 10, -0.2, 0);
-  for (let i = 0; i < 8; i++) bx(g, 2, 0.9 + i * 0.9, 100, i % 2 ? white : shade, sx * (4 + i * 2), 0, 0);
-  bx(g, 18, 0.5, 104, white, sx * 10, 13, 0);
-  for (let i = 0; i < 9; i++) bx(g, 0.5, 13, 0.5, mat('#3a3f42'), sx * 19, 0, -48 + i * 12);
-  // assentos coloridos
-  const seats = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.35, 0.5), mat('#ffffff'), 8 * 60);
-  const m4 = new THREE.Matrix4(), cols = ['#2f5d8a', '#f2c84b', '#e2583e', '#5fb05a'];
-  let k = 0;
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 60; j++) {
-    seats.setMatrixAt(k, m4.makeTranslation(sx * (4.4 + i * 2), 0.9 + i * 0.9 + 0.17, -47 + j * 1.6));
-    seats.setColorAt(k++, new THREE.Color(cols[i % 4]));
-  }
-  g.add(seats);
-  // torre de chegada
-  bx(g, 4, 16, 4, white, sx * 2, 0, 56);
-  bx(g, 5, 3, 5, mat('#4f7484', { emissive: '#10242c', emissiveIntensity: 0.3 }), sx * 2, 16, 56);
   return g;
 }
 
