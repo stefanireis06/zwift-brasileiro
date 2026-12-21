@@ -79,7 +79,6 @@ function spec() {
       trees({ every: 9, offset: [10, 90], sides: [-1], prob: 0.7, salt: 21, skip: (s) => !inR(s, FLAM), colors: ['#3f7a3a', '#4f8a40', '#5f9a48', '#6fa452', '#2f6a34'] }),
       palms({ every: 12, offset: [5, 5.5], sides: [-1], prob: 0.9, salt: 23, straight: true, height: [12, 16], skip: (s) => !inR(s, BAY) }),
       lamps({ every: 40, offset: [2.9, 2.9], sides: [1, -1], height: 5 }),
-      people({ every: 16, offset: [3.5, 6], prob: 0.45, sides: [1, -1] }),
     ],
     landmarks: [
       { name: 'Praia de Copacabana', s: 80, build: () => {} },

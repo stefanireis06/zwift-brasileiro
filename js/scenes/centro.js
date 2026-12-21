@@ -65,7 +65,6 @@ function spec() {
       buildings({ every: 26, offset: [58, 110], h: [40, 120], colors: gray, salt: 12, skip: clear, clearance: 30, styles: ['grid', 'band', 'tall'] }),
       trees({ every: 18, offset: [6, 8], prob: 0.45, size: [1.8, 2.8], trunk: [2.5, 3.5], skip: overVale }),
       lamps({ every: 30, offset: [8.5, 8.5], sides: [-1, 1], color: '#26302b', height: 5, skip: overVale }),
-      people({ every: 9, offset: [1, 8], prob: 0.6 }),
     ],
     landmarks: [
       { name: 'Viaduto do Chá', s: 85, build: (ctx, s) => viaduto(ctx, s) },

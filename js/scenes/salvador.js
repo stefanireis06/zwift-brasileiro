@@ -50,7 +50,6 @@ function spec() {
       buildings({ every: 26, offset: [52, 64], h: [26, 48], w: [18, 26], d: [18, 24], sides: [1], salt: 9, skip: clear, clearance: 30,
         colors: ['#f3ecdc', '#e8e0cc', '#d7e3e6', '#f1e2c4', '#e6d3c8'], styles: ['balcony', 'grid'] }),
       lamps({ every: 34, offset: [6.8, 6.8], sides: [-1], height: 6 }),
-      people({ every: 13, offset: [2, 5], prob: 0.45, sides: [-1, 1] }),
       umbrellas({ every: 8, offset: [16, 40], prob: 0.5, salt: 61 }),
       shrubs({ every: 6, offset: [23, 24], sides: [1], prob: 0.6, colors: ['#e05a8a', '#f2a33a', '#c34a9b', '#f2c84b'] }),
       baianas(),

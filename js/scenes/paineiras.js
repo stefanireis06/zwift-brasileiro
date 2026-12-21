@@ -43,7 +43,6 @@ function spec() {
       forest({ every: 5, offset: [6, 16], prob: 0.9 }),
       forest({ every: 7, offset: [16, 60], prob: 0.95, salt: 18 }),
       shrubs({ every: 4, offset: [4.8, 6.4], prob: 0.55, colors: ['#e9d36a', '#e6a0b8', '#f0eee4'], size: [0.6, 1.1] }),
-      people({ every: 40, offset: [0.6, 3.6], prob: 0.4 }),
       kmStones(),
       // sub-bosque da Mata Atlântica: a mata fecha até a beira da estrada
       verge({ every: 1.6, offset: [7.2, 14], prob: 0.95, cap: 900 }),
