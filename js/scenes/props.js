@@ -90,9 +90,9 @@ export function palms({ every = 18, offset = [8, 10], prob = 0.9, height = [7, 1
   };
 }
 
-export function lamps({ every = 40, offset = [4, 4], sides = [1], salt = 4, color = '#2f3631', height = 5 }) {
+export function lamps({ every = 40, offset = [4, 4], sides = [1], salt = 4, color = '#2f3631', height = 5, skip }) {
   return {
-    every, offset, sides, salt, jitter: 0,
+    every, offset, sides, salt, jitter: 0, skip,
     parts: [
       { geo: geo.cyl(5), mat: lambert(color), cap: 80 },
       { geo: geo.ball(0), mat: lambert('#fff5dc', { emissive: '#ffe9b8', emissiveIntensity: 0.3 }), cap: 80 },

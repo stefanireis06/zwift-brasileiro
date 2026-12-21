@@ -1,6 +1,7 @@
 import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
 import { buildings, palms, lamps, people, umbrellas, shrubs, placeAt, box, mound, cristo } from './props.js';
+import { mat, bx, windowRow, hipRoof, gableRoof, tileMat } from './arch.js';
 
 // Orla de Salvador: do Porto da Barra, contornando o Farol, pela Av. Oceânica até o Rio Vermelho (5,5 km)
 // e volta. O mar fica sempre à direita na ida; à esquerda, casario colorido e prédios da orla.
@@ -92,31 +93,8 @@ function spec() {
           placeAt(ctx, h, s - 60 + i * 14, 70 + (i % 2) * 12, 0);
         }
       } },
-      { name: 'Casa de Iemanjá', s: 5250, build: (ctx, s) => {
-        const g = new THREE.Group();
-        g.add(box(12, 6, 9, lambert('#f4f6f8')));
-        const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 8.6, 3.4, 4, 1).rotateY(Math.PI / 4), lambert('#3f7fbf'));
-        roof.scale.z = 0.75;
-        roof.position.y = 7.7;
-        g.add(roof);
-        g.add(box(2.2, 3.4, 0.3, lambert('#2b5fa0'), 0, 0, -4.6));
-        // estátua de Iemanjá sobre as pedras, olhando o mar
-        const rock = mound(7, 3, '#5e5850', 1, 0.9);
-        rock.position.set(-10, 0, 14);
-        const statue = sereia();
-        statue.position.set(-10, 2.6, 14);
-        g.add(rock, statue);
-        placeAt(ctx, g, s, -30);
-      } },
-      { name: 'Largo de Santana', s: 5440, both: false, build: (ctx, s) => {
-        const g = new THREE.Group();
-        g.add(box(14, 9, 20, lambert('#f6efe0')));
-        g.add(box(6, 18, 6, lambert('#f2c94c'), 0, 0, -8));
-        const top = new THREE.Mesh(new THREE.ConeGeometry(3.4, 5, 4).rotateY(Math.PI / 4), lambert('#4a7fa8'));
-        top.position.set(0, 20.5, -8);
-        g.add(top);
-        placeAt(ctx, g, s + 20, 40);
-      } },
+      { name: 'Casa de Iemanjá', s: 5250, build: (ctx, s) => placeAt(ctx, casaIemanja(), s, -30) },
+      { name: 'Largo de Santana', s: 5440, both: false, build: (ctx, s) => placeAt(ctx, largoSantana(), s + 20, 40) },
     ],
   };
 }
@@ -172,17 +150,217 @@ function saveiro(color) {
   return g;
 }
 
-// Iemanjá estilizada: corpo em cone azul, braços abertos, cabelo longo escuro
+// Casa de Iemanjá (Rio Vermelho): casinha branca de barras azuis junto às pedras, telhado de telha,
+// porta em arco, varandinha com guarda-corpo azul, flores de oferenda e a sereia sobre um pedestal
+// nas pedras olhando o mar. Proporções aproximadas. A casa fica de frente para a rua (+x local).
+function casaIemanja() {
+  const g = new THREE.Group();
+  const white = mat('#f6f7f4'), blue = mat('#2f6fb8'), blueL = mat('#7fb2e0');
+  bx(g, 22, 0.6, 20, mat('#d8d2c2'), 2, 0, 0); // patamar
+  bx(g, 10, 5.4, 13, white, 0, 0.6, 0);
+  bx(g, 10.3, 0.5, 13.3, blue, 0, 0.6, 0); // barra azul do rodapé
+  bx(g, 10.4, 0.35, 13.4, blue, 0, 5.7, 0); // friso no beiral
+  hipRoof(g, 12.4, 15.4, 3.4, tileMat('#b9573c'), 0, 6, 0);
+  // porta em arco e janelas com moldura azul na frente (+x) e nas laterais
+  bx(g, 0.2, 3, 2.2, mat('#1f4f8f'), 5.05, 0.6, 0);
+  const arc = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.2, 14, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI / 2), mat('#1f4f8f'));
+  arc.position.set(5.05, 3.6, 0);
+  g.add(arc);
+  windowRow(g, { fx: 5, dir: 1, zs: [-4, 4], ys: [2], w: 1.5, h: 1.8, frame: '#2f6fb8', glass: '#1d2c3a' });
+  windowRow(g, { fx: 6.5, dir: 1, zs: [-2.5, 2.5], ys: [2], w: 1.5, h: 1.8, frame: '#2f6fb8', glass: '#1d2c3a', axis: 'x' });
+  windowRow(g, { fx: -6.5, dir: -1, zs: [-2.5, 2.5], ys: [2], w: 1.5, h: 1.8, frame: '#2f6fb8', glass: '#1d2c3a', axis: 'x' });
+  // letreiro e varandinha
+  bx(g, 0.15, 0.8, 5, blueL, 5.1, 4.4, 0);
+  bx(g, 3, 0.15, 13, white, 6.5, 0.6, 0);
+  for (let i = 0; i < 14; i++) bx(g, 0.08, 1, 0.08, blue, 8, 0.75, -6.3 + i * 0.97);
+  bx(g, 0.12, 0.1, 13, blue, 8, 1.75, 0);
+  // flores de oferenda na porta
+  const fl = ['#ffffff', '#7fb2e0', '#f2c84b', '#e88fb0'];
+  for (let i = 0; i < 10; i++) {
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 5), mat(fl[i % 4]));
+    f.position.set(6 + (i % 2) * 0.5, 0.95, -2 + i * 0.4);
+    g.add(f);
+  }
+  // pedras e a sereia, entre a casa e o mar (-x)
+  const rock = mound(9, 3.4, '#5e5850', 1, 0.9);
+  rock.position.set(-14, 0, 6);
+  const rock2 = mound(6, 2.2, '#6a635a', 1, 0.9);
+  rock2.position.set(-19, 0, -2);
+  g.add(rock, rock2);
+  bx(g, 3.6, 1.6, 3.6, white, -14, 2.8, 6);
+  bx(g, 4, 0.3, 4, blue, -14, 4.4, 6);
+  const sr = sereia();
+  sr.position.set(-14.6, 4.45, 6);
+  sr.rotation.y = -Math.PI / 2; // de frente para o mar
+  g.add(sr);
+  // barquinhos de oferenda na água
+  for (let i = 0; i < 3; i++) {
+    const b = new THREE.Mesh(new THREE.ConeGeometry(0.6, 2.2, 4).rotateZ(Math.PI / 2).scale(1, 0.4, 1), mat('#f4f0e6'));
+    b.position.set(-30 - i * 6, 0.1, -4 + i * 5);
+    const fb = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 5), mat(fl[i + 1]));
+    fb.position.set(b.position.x, 0.5, b.position.z);
+    g.add(b, fb);
+  }
+  return g;
+}
+
+// Iemanjá como sereia: tronco, braços abertos, cabelo longo, coroa prateada e cauda de peixe azul
+// enrolada no pedestal. A frente é +z local.
 function sereia() {
   const g = new THREE.Group();
-  const blue = lambert('#3f7fbf'), skin = lambert('#8a5a3c'), hair = lambert('#1d1612');
-  const body = new THREE.Mesh(new THREE.ConeGeometry(1.3, 4, 10).translate(0, 2, 0), blue);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), skin);
-  head.position.y = 4.4;
-  const hairM = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.7), hair);
-  hairM.position.set(0, 4.5, -0.08);
-  const arms = box(3.6, 0.3, 0.3, skin, 0, 3.5);
-  g.add(body, head, hairM, arms);
+  const blue = mat('#2f6fb8'), blueL = mat('#6fa8dc'), skin = mat('#9a6a48'), hair = mat('#1d1612'), silver = mat('#e6e8ec', { emissive: '#6a7078', emissiveIntensity: 0.3 });
+  // cauda: segmentos que afinam ao longo de uma curva (desce e enrola para trás), nadadeira no fim
+  const up = new THREE.Vector3(0, 1, 0);
+  const P = (t) => new THREE.Vector3(0, 1.85 - 1.55 * t, -1.5 * t * t);
+  const N = 12;
+  for (let i = 0; i < N; i++) {
+    const t = i / N, t2 = (i + 1) / N;
+    const a0 = P(t), a1 = P(t2);
+    const len = a0.distanceTo(a1) + 0.08;
+    const r0 = 0.74 - t * 0.55, r1 = 0.74 - t2 * 0.55;
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, len, 14), i % 3 === 2 ? blueL : blue);
+    seg.position.copy(a0).add(a1).multiplyScalar(0.5);
+    seg.quaternion.setFromUnitVectors(up, a0.clone().sub(a1).normalize());
+    g.add(seg);
+  }
+  const fin = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.9, 3).scale(1.5, 1, 0.22), blueL);
+  fin.position.copy(P(1)).add(new THREE.Vector3(0, -0.1, -0.35));
+  fin.rotation.x = -Math.PI / 2 - 0.5;
+  g.add(fin);
+  // quadril e tronco
+  const hip = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.78, 1.1, 14), blue);
+  hip.position.y = 2.3;
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.6, 1.4, 14), skin);
+  torso.position.y = 3.5;
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.4, 14), blueL);
+  top.position.y = 3.7;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.35, 8), skin);
+  neck.position.y = 4.35;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), skin);
+  head.position.y = 4.85;
+  head.scale.set(0.9, 1.08, 0.95);
+  // cabelo longo caindo nas costas
+  const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.47, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), hair);
+  hairTop.position.set(0, 4.92, -0.05);
+  const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.6, 1.9, 12, 1, true, Math.PI * 0.6, Math.PI * 0.8), hair);
+  hairBack.material = hair.clone();
+  hairBack.material.side = THREE.DoubleSide;
+  hairBack.position.set(0, 3.95, -0.12);
+  hairBack.rotation.y = Math.PI;
+  // coroa
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.32, 10, 1, true), silver);
+  crown.material.side = THREE.DoubleSide;
+  crown.position.y = 5.32;
+  for (let i = 0; i < 5; i++) {
+    const p = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 4), silver);
+    const a = (i / 5) * Math.PI * 2;
+    p.position.set(Math.cos(a) * 0.32, 5.6, Math.sin(a) * 0.32);
+    g.add(p);
+  }
+  // braços abertos, levemente para cima, mãos estendidas
+  for (const sx of [-1, 1]) {
+    const upA = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.1, 8), skin);
+    upA.position.set(sx * 0.98, 4.47, 0.05);
+    upA.rotation.z = -sx * 1.05;
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 1, 8), skin);
+    fore.position.set(sx * 1.77, 5.13, 0.12);
+    fore.rotation.z = -sx * 0.7;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), skin);
+    hand.position.set(sx * 2.1, 5.55, 0.14);
+    g.add(upA, fore, hand);
+  }
+  g.add(hip, torso, top, neck, head, hairTop, hairBack, crown);
+  g.scale.setScalar(1.15);
+  return g;
+}
+
+// Largo de Santana (Rio Vermelho), aproximado: Igreja de Sant'Ana branca com cunhais ocre, frontão de
+// volutas e torre sineira com cobertura de azulejo; praça com amendoeiras, tabuleiros de acarajé com
+// guarda-sol e baianas, e sobrados coloridos em volta. A igreja fica de frente para a rua (-x local).
+function largoSantana() {
+  const g = new THREE.Group();
+  const white = mat('#f6f2e8'), ochre = mat('#d9a441'), dark = mat('#4a3a2c');
+  // praça
+  bx(g, 30, 0.2, 46, mat('#d6cbb4'), -2, 0, 0);
+  // igreja: nave, frontispício, torre
+  const CX = 20;
+  bx(g, 16, 11, 26, white, CX + 13, 0, 0);
+  gableRoof(g, 16, 26, 4.5, tileMat('#b9573c'), CX + 13, 11, 0);
+  bx(g, 1.2, 15, 17, white, CX + 4.4, 0, 0); // frontispício
+  for (const z of [-8, 8]) bx(g, 1.5, 15, 1.2, ochre, CX + 3.9, 0, z); // cunhais
+  bx(g, 1.7, 0.7, 18, ochre, CX + 3.8, 10.5, 0); // cornija
+  // frontão de volutas: miolo e volutas laterais
+  const fr = new THREE.Shape();
+  fr.moveTo(-8, 0);
+  fr.quadraticCurveTo(-7, 3, -3.5, 3.4);
+  fr.quadraticCurveTo(-1.6, 3.5, -1.4, 5.4);
+  fr.lineTo(1.4, 5.4);
+  fr.quadraticCurveTo(1.6, 3.5, 3.5, 3.4);
+  fr.quadraticCurveTo(7, 3, 8, 0);
+  fr.closePath();
+  const front = new THREE.Mesh(new THREE.ExtrudeGeometry(fr, { depth: 1.1, bevelEnabled: false }), white);
+  front.rotation.y = -Math.PI / 2;
+  front.position.set(CX + 4.4, 11.2, 0);
+  g.add(front);
+  const cross = bx(g, 0.25, 2, 0.25, ochre, CX + 3.9, 16.6, 0);
+  bx(g, 0.25, 0.25, 1.2, ochre, CX + 3.9, 17.7, 0);
+  // portas e janelas do coro
+  windowRow(g, { fx: CX + 3.8, dir: -1, zs: [0], ys: [0], w: 2.6, h: 4.2, kind: 'arch', frame: '#d9a441', glass: '#5a3a26', sill: false });
+  windowRow(g, { fx: CX + 3.8, dir: -1, zs: [-4.5, 4.5], ys: [0], w: 1.6, h: 3.2, kind: 'arch', frame: '#d9a441', glass: '#5a3a26', sill: false });
+  windowRow(g, { fx: CX + 3.8, dir: -1, zs: [-4.5, 0, 4.5], ys: [6.6], w: 1.3, h: 2.2, kind: 'arch', frame: '#d9a441', glass: '#2c3a40' });
+  const rose = new THREE.Mesh(new THREE.CircleGeometry(0.9, 16), mat('#2c3a40'));
+  rose.rotation.y = -Math.PI / 2;
+  rose.position.set(CX + 3.75, 13.3, 0);
+  g.add(rose);
+  // torre sineira ao lado (z +), com sineira em arco e cobertura piramidal de azulejo
+  const TZ = 11.5;
+  bx(g, 5, 19, 5, white, CX + 6.5, 0, TZ);
+  for (const dz of [-2.4, 2.4]) bx(g, 5.3, 19, 0.6, ochre, CX + 6.5, 0, TZ + dz);
+  bx(g, 5.8, 0.6, 5.8, ochre, CX + 6.5, 14, TZ);
+  windowRow(g, { fx: CX + 3.95, dir: -1, zs: [TZ], ys: [15.2], w: 1.8, h: 2, kind: 'arch', frame: '#d9a441', glass: '#1d1612', sill: false });
+  bx(g, 5.8, 0.6, 5.8, ochre, CX + 6.5, 19, TZ);
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(3.6, 5.5, 4).rotateY(Math.PI / 4), mat('#3f7fb8', { emissive: '#163a5a', emissiveIntensity: 0.25 }));
+  spire.position.set(CX + 6.5, 22.4, TZ);
+  g.add(spire);
+  bx(g, 0.2, 1.6, 0.2, ochre, CX + 6.5, 25.1, TZ);
+  // escadaria
+  for (let i = 0; i < 3; i++) bx(g, 1, 0.25 * (i + 1), 10, mat('#cfc6b2'), CX + 3.3 - i, 0, 0);
+  // amendoeiras na praça
+  for (const [x, z] of [[-8, -16], [-8, 16], [4, -18], [4, 18], [-14, 0]]) {
+    bx(g, 0.5, 3.6, 0.5, mat('#6a5240'), x, 0, z);
+    for (let k = 0; k < 3; k++) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(3.6 - k * 0.9, 3.9 - k * 0.9, 0.9, 10), mat(k ? '#5d9a44' : '#4c8a3a'));
+      c.position.set(x, 3.8 + k * 0.9, z);
+      g.add(c);
+    }
+  }
+  // tabuleiros de acarajé com guarda-sol e baianas de branco
+  for (const [x, z, col] of [[-12, -8, '#e8735a'], [-12, 9, '#f2c84b']]) {
+    bx(g, 2.4, 0.9, 1.4, mat('#a87b4f'), x, 0, z);
+    bx(g, 2.2, 0.12, 1.2, mat('#d9a441'), x, 0.9, z);
+    bx(g, 0.08, 2.6, 0.08, mat('#eeeeee'), x, 0, z);
+    const um = new THREE.Mesh(new THREE.ConeGeometry(2, 0.8, 10), mat(col));
+    um.position.set(x, 2.9, z);
+    const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.3, 12).translate(0, 0.65, 0), mat('#f8f6f0'));
+    skirt.position.set(x + 1.6, 0, z);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.6, 8), mat('#f8f6f0'));
+    body.position.set(x + 1.6, 1.55, z);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mat('#6b4430'));
+    head.position.set(x + 1.6, 2.0, z);
+    const turban = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#ffffff'));
+    turban.position.set(x + 1.6, 2.08, z);
+    g.add(um, skirt, body, head, turban);
+  }
+  // sobrados coloridos nas laterais do largo, com janelas e telhado de telha
+  const cols = ['#f2c94c', '#f28fa0', '#7fb8d8', '#9ad08a', '#f4a35c', '#c9a0dc'];
+  for (let i = 0; i < 6; i++) {
+    const side = i < 3 ? -1 : 1, j = i % 3;
+    const z = side * 30, x = -6 + j * 9;
+    const h = 7 + (j % 2) * 3.4;
+    bx(g, 8.6, h, 9, mat(cols[i]), x, 0, z);
+    hipRoof(g, 9.4, 9.8, 2, tileMat('#b9573c'), x, h, z);
+    windowRow(g, { fx: z - side * 4.5, dir: -side, zs: [x - 2.4, x, x + 2.4], ys: h > 9 ? [1, 4.6] : [1, 4.2], w: 1.2, h: 2, frame: '#ffffff', glass: '#2c3a40', axis: 'x' });
+  }
   return g;
 }
 

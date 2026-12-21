@@ -1,6 +1,7 @@
 import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, Axis, lambert, geo } from './corridor.js';
 import { buildings, trees, palms, lamps, people, placeAt, box, mound, cristo, M } from './props.js';
+import { mat, bx, windowRow } from './arch.js';
 
 // Lagoa Rodrigo de Freitas: volta de 7,5 km pela ciclovia, com a água sempre de um lado
 // e o Cristo no alto do Corcovado. Contorno estilizado.
@@ -127,20 +128,9 @@ function spec() {
         }
       } },
       { name: 'Clube Piraquê', s: 6000, build: (ctx, s) => {
-        const g = new THREE.Group();
-        g.add(box(60, 7, 26, lambert('#f1ede2')));
-        g.add(box(64, 0.8, 30, lambert('#2f5d8a'), 0, 7));
-        placeAt(ctx, g, s, OUT * 34);
-        for (let i = 0; i < 5; i++) {
-          const boat = new THREE.Group();
-          boat.add(box(2.4, 0.8, 7, M.white()));
-          const mast = new THREE.Mesh(geo.cyl(4), M.white());
-          mast.scale.set(0.15, 9, 0.15);
-          const sail = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 7).translate(1.6, 4.5, 0), lambert('#f6f3ea', { side: THREE.DoubleSide }));
-          boat.add(mast, sail);
-          placeAt(ctx, boat, s - 40 + i * 22, IN * (60 + i * 25), 0);
-          boat.rotation.y += i;
-        }
+        // o clube fica na beira da lagoa, entre a ciclovia e a água (lado de dentro)
+        const g = placeAt(ctx, piraque(), s, IN * 14);
+        if (IN < 0) g.rotation.y += Math.PI;
       } },
       { name: 'Vista do Cristo', s: 6900 },
     ],
@@ -181,3 +171,92 @@ function spec() {
 function clear(out) {
   return (s, side) => side === out && ((s > 200 && s < 420) || (s > 1300 && s < 1500) || (s > 4500 && s < 4900) || (s > 5900 && s < 6100));
 }
+
+// Clube Piraquê (aproximado): sede modernista branca com faixas azuis e brises, térreo em pilotis,
+// galpão de barcos com cobertura em abóbada, piscina, quadra, rampa e píeres com veleiros atracados,
+// mastros com bandeiras. A lagoa fica no lado +x local; a ciclovia passa na frente (-x).
+function piraque() {
+  const g = new THREE.Group();
+  const white = mat('#f4f2ec'), blue = mat('#2f5d8a'), blueL = mat('#5f8fbf'), wood = mat('#9a7a58');
+  const I4 = new THREE.Matrix4();
+  // aterro do clube sobre a água, com gramado e piso
+  bx(g, 30, 0.35, 130, mat('#7fa85a'), 15, -0.2, 0);
+  bx(g, 4, 0.36, 130, mat('#d6d0c2'), 2, -0.2, 0);
+  bx(g, 1.2, 0.5, 130, mat('#cfc8b8'), 30.4, -0.3, 0); // mureta da orla
+  // muro baixo branco com faixa azul na frente da ciclovia
+  bx(g, 0.4, 1.3, 120, white, 0.4, 0, 0);
+  bx(g, 0.45, 0.25, 120, blue, 0.4, 1.05, 0);
+  // sede: dois andares sobre pilotis, faixas de vidro e brises verticais, laje de cobertura em balanço
+  const SZ = -8, SL = 56;
+  bx(g, 12, 3.4, SL - 6, mat('#3a4a52'), 14, 0, SZ); // térreo recuado
+  const pil = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.3, 3.4, 10).translate(0, 1.7, 0), white, 22);
+  let k = 0;
+  for (const x of [7.5, 20.5]) for (let i = 0; i < 11; i++) pil.setMatrixAt(k++, I4.makeTranslation(x, 0, SZ - SL / 2 + 2 + i * ((SL - 4) / 10)));
+  g.add(pil);
+  for (let f = 0; f < 2; f++) {
+    const y = 3.4 + f * 3.6;
+    bx(g, 14, 0.6, SL, white, 14, y, SZ);
+    bx(g, 13.4, 3, SL - 0.6, mat('#4f7484', { emissive: '#10242c', emissiveIntensity: 0.25 }), 14, y + 0.6, SZ);
+    bx(g, 14.1, 0.35, SL + 0.1, blue, 14, y + 0.25, SZ);
+  }
+  bx(g, 17, 0.7, SL + 4, white, 14, 10.6, SZ); // cobertura em balanço
+  const fins = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 6.6, 0.14), white, 44);
+  k = 0;
+  for (const x of [6.6, 21.4]) for (let i = 0; i < 22; i++) fins.setMatrixAt(k++, I4.makeTranslation(x, 7.3, SZ - SL / 2 + 1.3 + i * ((SL - 2.6) / 21)));
+  g.add(fins);
+  // escada externa em azul na ponta
+  bx(g, 3, 0.3, 6, blueL, 14, 3.4, SZ - SL / 2 - 3);
+  // galpão de barcos com abóbada
+  const GZ = 40;
+  bx(g, 14, 4, 22, white, 16, 0, GZ);
+  const vault = new THREE.Mesh(new THREE.CylinderGeometry(7.4, 7.4, 23, 20, 1, false, -Math.PI / 2, Math.PI), mat('#b8c4cc'));
+  vault.rotation.x = -Math.PI / 2;
+  vault.position.set(16, 4, GZ);
+  vault.scale.set(1, 1, 0.5);
+  g.add(vault);
+  bx(g, 0.2, 3.4, 9, mat('#2f3a40'), 23.1, 0, GZ); // portão para a água
+  // rampa de barcos
+  const ramp = bx(g, 8, 0.3, 9, mat('#bdb5a5'), 34, -0.6, GZ);
+  ramp.rotation.z = -0.12;
+  // piscina e quadra
+  bx(g, 10, 0.1, 25, white, 26, 0.15, -20);
+  bx(g, 8.6, 0.12, 23.6, mat('#3fb0d0', { emissive: '#0a4a60', emissiveIntensity: 0.4 }), 26, 0.17, -20);
+  bx(g, 11, 0.08, 23, mat('#c8673e'), 10, 0.15, 25);
+  for (const z of [13.5, 36.5]) bx(g, 11, 0.02, 0.12, white, 10, 0.24, z);
+  for (const x of [4.6, 15.4]) bx(g, 0.12, 0.02, 23, white, x, 0.24, 25);
+  bx(g, 11.4, 1, 0.06, mat('#eeeeee'), 10, 0.23, 25);
+  // píeres e veleiros atracados
+  bx(g, 2.4, 0.3, 70, wood, 33, 0.1, -5);
+  const hs = new THREE.Shape();
+  hs.moveTo(-1.1, -3.5); hs.lineTo(1.1, -3.5); hs.lineTo(1.1, 1.2); hs.quadraticCurveTo(0.9, 2.8, 0, 3.6); hs.quadraticCurveTo(-0.9, 2.8, -1.1, 1.2); hs.closePath();
+  const hullGeo = new THREE.ExtrudeGeometry(hs, { depth: 0.8, bevelEnabled: false }).rotateX(-Math.PI / 2);
+  const boatsHull = new THREE.InstancedMesh(hullGeo, white, 16);
+  const boatsMast = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.09, 10, 5).translate(0, 5, 0), mat('#d8d8d8'), 16);
+  const fingers = new THREE.InstancedMesh(new THREE.BoxGeometry(14, 0.25, 1.4), wood, 8);
+  k = 0;
+  for (let i = 0; i < 8; i++) {
+    const z = -36 + i * 9;
+    fingers.setMatrixAt(i, I4.makeTranslation(41, 0.15, z));
+    for (const dz of [-2.4, 2.4]) {
+      boatsHull.setMatrixAt(k, I4.makeRotationY(Math.PI / 2).setPosition(42 + (k % 3), 0.05, z + dz));
+      boatsMast.setMatrixAt(k++, I4.makeTranslation(41.5 + (k % 3), 0.4, z + dz));
+    }
+  }
+  g.add(boatsHull, boatsMast, fingers);
+  // mastros com bandeiras: Brasil, Rio e o pavilhão azul e branco do clube
+  const flags = ['#1f8a4c', '#f4f2ec', '#2f5d8a'];
+  for (let i = 0; i < 3; i++) {
+    bx(g, 0.16, 11, 0.16, mat('#e8e8e8'), 4, 0, 26 - i * 3);
+    bx(g, 0.05, 1.4, 2.2, mat(flags[i]), 4, 9.4, 27.1 - i * 3);
+  }
+  // árvores do clube
+  for (const [x, z] of [[6, -46], [24, -44], [6, 52], [26, 56], [24, 6]]) {
+    bx(g, 0.5, 3.4, 0.5, mat('#6a5240'), x, 0, z);
+    const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), mat('#4f8a3a'));
+    c.scale.set(3.6, 3, 3.6);
+    c.position.set(x, 5.4, z);
+    g.add(c);
+  }
+  return g;
+}
+

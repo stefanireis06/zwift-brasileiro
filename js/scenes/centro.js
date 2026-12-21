@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
 import { facadeMat } from './facade.js';
 import { buildings, trees, lamps, people, placeAt, box, M } from './props.js';
+import { mat, bx, windowRow, balustrade } from './arch.js';
 
 // Centro de São Paulo pela rota da Stefani no Strava ("Vale do Anhangabaú via Avenida São João"):
 // Viaduto do Chá, Sé, Pátio do Colégio, Farol Santander, São Bento, Luz, Pinacoteca, Arouche,
@@ -49,18 +50,25 @@ function spec() {
       { from: -9, to: 9, color: '#c8c1b3', y: 0.02 },
       { from: -10, to: -9, color: '#8f8a80', y: 0.03 },
       { from: 9, to: 10, color: '#8f8a80', y: 0.03 },
-      { from: 10, to: 18, color: '#5d5d5a', y: 0.01 },
-      { from: -18, to: -10, color: '#5d5d5a', y: 0.01 },
+      // as ruas laterais param onde o vale do Anhangabaú passa por baixo do viaduto
+      { from: 10, to: 18, color: '#5d5d5a', y: 0.01, s: [0, V0] },
+      { from: 10, to: 18, color: '#5d5d5a', y: 0.01, s: [V1, 6140] },
+      { from: -18, to: -10, color: '#5d5d5a', y: 0.01, s: [0, V0] },
+      { from: -18, to: -10, color: '#5d5d5a', y: 0.01, s: [V1, 6140] },
     ],
+    groundHole: (axis) => [[V0 + 2, -150], [V1 - 2, -150], [V1 - 2, 150], [V0 + 2, 150]].map(([s, l]) => {
+      const p = axis.at(s, l);
+      return [p.x, p.z];
+    }),
     props: [
       buildings({ every: 22, offset: [30, 36], h: [24, 80], w: [16, 24], d: [16, 22], colors: gray, skip: clear, clearance: 24, styles: ['arch', 'grid', 'tall'] }),
       buildings({ every: 26, offset: [58, 110], h: [40, 120], colors: gray, salt: 12, skip: clear, clearance: 30, styles: ['grid', 'band', 'tall'] }),
-      trees({ every: 18, offset: [6, 8], prob: 0.45, size: [1.8, 2.8], trunk: [2.5, 3.5] }),
-      lamps({ every: 30, offset: [8.5, 8.5], sides: [-1, 1], color: '#26302b', height: 5 }),
+      trees({ every: 18, offset: [6, 8], prob: 0.45, size: [1.8, 2.8], trunk: [2.5, 3.5], skip: overVale }),
+      lamps({ every: 30, offset: [8.5, 8.5], sides: [-1, 1], color: '#26302b', height: 5, skip: overVale }),
       people({ every: 9, offset: [1, 8], prob: 0.6 }),
     ],
     landmarks: [
-      { name: 'Viaduto do Chá', s: 95, build: (ctx, s) => viaduto(ctx, s) },
+      { name: 'Viaduto do Chá', s: 85, build: (ctx, s) => viaduto(ctx, s) },
       { name: 'Catedral da Sé', s: 860, build: (ctx, s) => placeAt(ctx, catedral(), s, -62) },
       { name: 'Pátio do Colégio', s: 1370, build: (ctx, s) => placeAt(ctx, patio(), s, -40) },
       { name: 'Farol Santander', s: 1740, build: (ctx, s) => placeAt(ctx, farol(), s, 52) },
@@ -78,9 +86,13 @@ function spec() {
   };
 }
 
+// Viaduto do Chá: o tabuleiro vai de V0 a V1 (trecho reto do começo da volta)
+const V0 = 30, V1 = 140;
+const overVale = (s) => s > V0 - 2 && s < V1 + 2;
+
 // Áreas abertas sem prédios repetidos (praças e marcos grandes)
 function clear(s, side) {
-  const zones = [[0, 200, 0], [6080, 6140, 0], [780, 950, -1], [1310, 1440, -1], [1680, 1950, 1], [1950, 2080, -1],
+  const zones = [[V0 - 4, V1 + 4, 0], [0, V0, -1], [V1, 190, -1], [6080, 6140, 0], [780, 950, -1], [1310, 1440, -1], [1680, 1950, 1], [1950, 2080, -1],
     [3080, 3250, -1], [3260, 3390, -1], [4920, 5030, -1], [5220, 5640, -1], [5930, 6060, -1]];
   return zones.some(([a, b, sd]) => s > a && s < b && (sd === 0 || sd === side));
 }
@@ -202,17 +214,194 @@ function martinelli() {
 }
 
 function viaduto(ctx, s) {
-  // O vale passa por baixo: gramado do Anhangabaú dos dois lados e grade do viaduto
-  const vale = new THREE.Mesh(new THREE.PlaneGeometry(120, 220).rotateX(-Math.PI / 2), lambert('#7f9a5a'));
-  placeAt(ctx, vale, s, 0, -0.2).rotation.y += Math.PI / 2;
-  for (const side of [-1, 1]) {
-    const rail = box(0.3, 1.1, 220, lambert('#3a3f39'));
-    placeAt(ctx, rail, s, side * 9.5, 0);
+  // Viaduto do Chá (1938): tabuleiro de concreto claro sobre arcos rasos, guarda-corpo art déco com
+  // postes de luz, e o Vale do Anhangabaú 16 m abaixo, com o piso claro e os jatos d'água do Novo Anhangabaú.
+  // Coordenadas locais: z ao longo da rota (tabuleiro de -55 a 55), x para a esquerda (norte).
+  const g = new THREE.Group();
+  const HL = (V1 - V0) / 2, VZ = HL - 2, FLOOR = -16, DW = 10.2;
+  const conc = mat('#d8d0c0'), concDark = mat('#bdb4a3'), stone = mat('#cfc7b6');
+  const I4 = new THREE.Matrix4();
+
+  // piso do vale, com juntas da paginação
+  bx(g, 300, 0.3, VZ * 2, mat('#d4cdbf'), 0, FLOOR - 0.3, 0);
+  const joints = new THREE.InstancedMesh(new THREE.BoxGeometry(300, 0.04, 0.18), mat('#b3ab9c'), 24);
+  for (let i = 0; i < 24; i++) joints.setMatrixAt(i, I4.makeTranslation(0, FLOOR + 0.02, -VZ + (i + 0.5) * (VZ * 2 / 24)));
+  g.add(joints);
+  // muros do vale: as bases dos prédios que descem até o piso do Anhangabaú
+  const wallA = facadeMat('#bfb8aa', { style: 'tall', cellW: 4, cellH: 3.6 });
+  const wallB = facadeMat('#a9a59c', { style: 'grid', cellW: 3.6, cellH: 3.4 });
+  for (const z of [-VZ - 1, VZ + 1]) {
+    g.add(box(136, 16, 2, wallA, -82, FLOOR, z));
+    g.add(box(136, 16, 2, wallB, 82, FLOOR, z));
+    g.add(box(28, 16, 2, concDark, 0, FLOOR, z)); // encontro do viaduto
   }
-  for (let i = -3; i <= 3; i++) {
-    const lamp = box(0.25, 5, 0.25, lambert('#26302b'));
-    placeAt(ctx, lamp, s + i * 28, 10.5, 0);
+  for (const x of [-151, 151]) g.add(box(2, 16, VZ * 2 + 4, wallB, x, FLOOR, 0));
+
+  // jatos d'água em dois campos, um de cada lado do viaduto
+  const jets = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.14, 1, 5).translate(0, 0.5, 0),
+    new THREE.MeshLambertMaterial({ color: '#e8f4f8', transparent: true, opacity: 0.7, emissive: '#9fc8d8', emissiveIntensity: 0.3 }), 96);
+  let k = 0;
+  for (const side of [-1, 1]) for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) {
+    const h = 1.2 + ((i * 7 + j * 3) % 5) * 0.45;
+    I4.makeTranslation(side * (34 + i * 5), FLOOR, -15 + j * 6).scale(new THREE.Vector3(1, h, 1));
+    jets.setMatrixAt(k++, I4);
   }
+  g.add(jets);
+  // árvores nas bordas do vale
+  const trunks = new THREE.InstancedMesh(geo.cyl(6), mat('#7a6650'), 28);
+  const crowns = new THREE.InstancedMesh(geo.ball(1), mat('#5d8a3e'), 28);
+  k = 0;
+  for (const side of [-1, 1]) for (let i = 0; i < 7; i++) for (const z of [-VZ + 6, VZ - 6]) {
+    const x = side * (28 + i * 17);
+    trunks.setMatrixAt(k, I4.makeTranslation(x, FLOOR, z).scale(new THREE.Vector3(0.5, 4, 0.5)));
+    crowns.setMatrixAt(k++, I4.makeTranslation(x, FLOOR + 5.5, z).scale(new THREE.Vector3(6, 4.6, 6)));
+  }
+  g.add(trunks, crowns);
+  // gente passeando no vale
+  const folks = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.28, 1.1, 3, 6).translate(0, 0.85, 0), mat('#ffffff'), 70);
+  const tones = ['#2f4a6a', '#c8553d', '#e8e2d4', '#3a3a3a', '#f2c84b', '#6a8a4a', '#9a4a6a'];
+  for (let i = 0; i < 70; i++) {
+    const x = (ctx.rand() - 0.5) * 260, z = (ctx.rand() - 0.5) * (VZ * 2 - 10);
+    folks.setMatrixAt(i, I4.makeTranslation(x, FLOOR, z));
+    folks.setColorAt(i, new THREE.Color(tones[i % tones.length]));
+  }
+  g.add(folks);
+
+  // tabuleiro: laje com frisos nas laterais
+  bx(g, DW * 2, 2.2, HL * 2, conc, 0, -2.24, 0);
+  for (const sx of [-1, 1]) {
+    bx(g, 0.35, 0.28, HL * 2, stone, sx * (DW + 0.1), -0.7, 0);
+    bx(g, 0.35, 0.22, HL * 2, stone, sx * (DW + 0.1), -2.3, 0);
+  }
+  // arcos rasos sob o tabuleiro: 4 vãos, três linhas de vigas, pilares curtos nas juntas
+  const span = (HL * 2) / 4, top = -2.2, low = -11.5, crown = -3.6;
+  const arch = new THREE.Shape();
+  arch.moveTo(-span / 2, top);
+  arch.lineTo(span / 2, top);
+  arch.lineTo(span / 2, low);
+  for (let i = 1; i <= 16; i++) {
+    const u = span / 2 - (i / 16) * span;
+    const t = (2 * u) / span;
+    arch.lineTo(u, crown + (low - crown) * t * t);
+  }
+  arch.closePath();
+  const archGeo = new THREE.ExtrudeGeometry(arch, { depth: 1.5, bevelEnabled: false }).translate(0, 0, -0.75).rotateY(Math.PI / 2);
+  const arches = new THREE.InstancedMesh(archGeo, conc, 12);
+  k = 0;
+  for (let i = 0; i < 4; i++) for (const x of [-7, 0, 7]) arches.setMatrixAt(k++, I4.makeTranslation(x, 0, -HL + span * (i + 0.5)));
+  g.add(arches);
+  for (let i = 0; i <= 4; i++) {
+    const z = -HL + span * i;
+    const inner = i > 0 && i < 4;
+    for (const x of [-7, 0, 7]) bx(g, 2.2, (inner ? low : low) - FLOOR + 0.5, inner ? 3.4 : 2, concDark, x, FLOOR, z);
+    bx(g, 16.6, 1.2, inner ? 3.6 : 2.2, concDark, 0, low - 0.6, z); // travessa sobre os pilares
+  }
+
+  // guarda-corpo art déco: soco, grade de montantes, corrimão e pilastras com postes de luz
+  const nb = Math.floor((HL * 2) / 0.42);
+  const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.72, 0.12), stone, nb * 2);
+  k = 0;
+  for (const sx of [-1, 1]) {
+    bx(g, 0.55, 0.38, HL * 2, stone, sx * 9.75, 0, 0);
+    bx(g, 0.5, 0.14, HL * 2, stone, sx * 9.75, 0.74, 0); // travessa do meio
+    bx(g, 0.62, 0.16, HL * 2, conc, sx * 9.75, 1.1, 0);
+    for (let i = 0; i < nb; i++) bars.setMatrixAt(k++, I4.makeTranslation(sx * 9.75, 0.74, -HL + (i + 0.5) * 0.42));
+  }
+  g.add(bars);
+  const npl = 9;
+  const pil = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1.6, 1), stone, npl * 2);
+  const pilCap = new THREE.InstancedMesh(new THREE.BoxGeometry(1.25, 0.22, 1.25), conc, npl * 2);
+  const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.17, 6, 8).translate(0, 3, 0), mat('#2a332e'), npl * 2);
+  const arm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.1, 2.2), mat('#2a332e'), npl * 2);
+  const globe = new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 10, 8),
+    mat('#fff6dc', { emissive: '#ffe6a8', emissiveIntensity: 0.55 }), npl * 6);
+  k = 0;
+  let gk = 0;
+  for (const sx of [-1, 1]) for (let i = 0; i < npl; i++) {
+    const z = -HL + 1 + i * ((HL * 2 - 2) / (npl - 1)), x = sx * 9.75;
+    pil.setMatrixAt(k, I4.makeTranslation(x, 0.8, z));
+    pilCap.setMatrixAt(k, I4.makeTranslation(x, 1.7, z));
+    post.setMatrixAt(k, I4.makeTranslation(x, 1.8, z));
+    arm.setMatrixAt(k, I4.makeTranslation(x, 7.0, z));
+    k++;
+    for (const [dy, dz] of [[6.75, -1.05], [6.75, 1.05], [8.1, 0]]) globe.setMatrixAt(gk++, I4.makeTranslation(x, dy, z + dz));
+  }
+  g.add(pil, pilCap, post, arm, globe);
+
+  placeAt(ctx, g, s, 0, 0);
+  placeAt(ctx, shoppingLight(), V0 - 18, -34);
+  placeAt(ctx, matarazzo(), V1 + 18, -32);
+}
+
+function shoppingLight() {
+  // Shopping Light (antigo prédio da Light, 1929): creme, base rusticada, pilastras de vários andares,
+  // cornija forte e ático. Fica na cabeceira oeste do viaduto e desce até o vale pelo lado leste.
+  const g = new THREE.Group();
+  const cream = mat('#e2d2ab'), trim = mat('#efe4c8'), dark = mat('#c9b78f');
+  const W = 40, D = 40, H = 26, B = -16; // W ao longo da rota (z), D para o lado (x)
+  bx(g, D, H - B, W, cream, 0, B, 0);
+  // rusticado da base (frisos horizontais) na rua e no vale
+  for (let y = B + 1.2; y < 5.5; y += 1.1) {
+    bx(g, 0.25, 0.12, W + 0.3, dark, D / 2 + 0.05, y, 0);
+    bx(g, D + 0.3, 0.12, 0.25, dark, 0, y, W / 2 + 0.05);
+  }
+  bx(g, 0.6, 0.6, W + 0.8, trim, D / 2 + 0.2, 5.6, 0);
+  bx(g, D + 0.8, 0.6, 0.6, trim, 0, 5.6, W / 2 + 0.2);
+  // pilastras gigantes (andares 2 a 5)
+  for (let i = 0; i <= 8; i++) {
+    bx(g, 0.7, 15, 1.1, trim, D / 2 + 0.3, 6.2, -W / 2 + 1 + i * ((W - 2) / 8));
+    bx(g, 1.1, 15, 0.7, trim, -D / 2 + 1 + i * ((D - 2) / 8), 6.2, W / 2 + 0.3);
+  }
+  // janelas
+  const zs = [...Array(8)].map((_, i) => -W / 2 + 3.4 + i * ((W - 6.8) / 7));
+  windowRow(g, { fx: D / 2, dir: 1, zs, ys: [7, 10.6, 14.2, 17.8], w: 1.8, h: 2.3, frame: '#f1e8cf', glass: '#3a4a50' });
+  windowRow(g, { fx: D / 2, dir: 1, zs, ys: [1], w: 2.8, h: 3.2, kind: 'arch', frame: '#f1e8cf', glass: '#2c3a40' });
+  windowRow(g, { fx: W / 2, dir: 1, zs, ys: [-14, -10, -6, -2, 1], w: 2.6, h: 2.6, kind: 'arch', frame: '#f1e8cf', glass: '#2c3a40', axis: 'x' });
+  windowRow(g, { fx: W / 2, dir: 1, zs, ys: [7, 10.6, 14.2, 17.8], w: 1.8, h: 2.3, frame: '#f1e8cf', glass: '#3a4a50', axis: 'x' });
+  // cornija, ático e balaustrada
+  bx(g, D + 1.6, 1.1, W + 1.6, trim, 0, 21.2, 0);
+  bx(g, D - 2, 4, W - 2, cream, 0, 22.3, 0);
+  windowRow(g, { fx: D / 2 - 1, dir: 1, zs, ys: [23.2], w: 1.4, h: 1.5, frame: '#f1e8cf', glass: '#3a4a50', sill: false });
+  bx(g, D - 1, 0.5, W - 1, trim, 0, 26.3, 0);
+  balustrade(g, { x: D / 2 - 0.5, y: 26.8, len: W - 1, color: '#efe4c8' });
+  // marquise da entrada pelo viaduto
+  bx(g, 3, 0.4, 10, mat('#3a3f3a'), D / 2 + 1.5, 4.4, W / 2 - 8);
+  // mastro com bandeira
+  bx(g, 0.18, 7, 0.18, mat('#2a2a2a'), D / 2 - 2, 26.8, W / 2 - 2);
+  bx(g, 0.05, 1.4, 2.2, mat('#2f8a4a'), D / 2 - 2, 32, W / 2 - 3.2);
+  return g;
+}
+
+function matarazzo() {
+  // Edifício Matarazzo (sede da Prefeitura, 1939): revestido de mármore claro, grade regular de janelas
+  // pequenas, pórtico alto de pilares quadrados no térreo e jardim no terraço. Cabeceira leste, lado sul.
+  const g = new THREE.Group();
+  const marble = mat('#eceae2'), shade = mat('#d7d4ca');
+  const W = 40, D = 36, H = 54, B = -16;
+  bx(g, D, H - B, W, marble, 0, B, 0);
+  // pórtico: pilares quadrados altos na fachada da rua (recuo escuro atrás)
+  bx(g, 0.4, 7.5, W - 4, mat('#5a5a55'), D / 2 + 0.05, 0, 0);
+  for (let i = 0; i < 9; i++) bx(g, 1.2, 8, 1.2, marble, D / 2 + 1.2, 0, -W / 2 + 2.5 + i * ((W - 5) / 8));
+  bx(g, 2.6, 1, W, shade, D / 2 + 1.2, 8, 0);
+  // grade de janelas pequenas: 12 andares na rua, mais 4 no vale
+  const zs = [...Array(11)].map((_, i) => -W / 2 + 2.6 + i * ((W - 5.2) / 10));
+  const ys = [...Array(11)].map((_, i) => 10.5 + i * 3.6);
+  windowRow(g, { fx: D / 2, dir: 1, zs, ys, w: 1.3, h: 1.9, frame: '#f7f5ee', glass: '#34444c' });
+  const xs = [...Array(10)].map((_, i) => -D / 2 + 2.6 + i * ((D - 5.2) / 9));
+  windowRow(g, { fx: -W / 2, dir: -1, zs: xs, ys: [-13, -9.4, -5.8, -2.2, 1.4, 5, ...ys], w: 1.3, h: 1.9, frame: '#f7f5ee', glass: '#34444c', axis: 'x' });
+  // frisos verticais na fachada (ritmo de mármore)
+  for (let i = 0; i < 12; i++) bx(g, 0.25, H - 9.5, 0.35, shade, D / 2 + 0.1, 9.5, -W / 2 + 1 + i * ((W - 2) / 11));
+  // coroamento e jardim suspenso
+  bx(g, D + 0.8, 1, W + 0.8, shade, 0, H, 0);
+  bx(g, D - 4, 0.6, W - 4, mat('#5f8a44'), 0, H + 1, 0);
+  for (let i = 0; i < 6; i++) {
+    const c = new THREE.Mesh(geo.ball(1), mat('#4f7a38'));
+    c.scale.set(3.4, 2.6, 3.4);
+    c.position.set(-D / 2 + 6 + (i % 3) * 12, H + 2.8, i < 3 ? -W / 2 + 8 : W / 2 - 8);
+    g.add(c);
+  }
+  bx(g, 10, 4, 10, marble, 0, H + 1, 0); // casa de máquinas
+  return g;
 }
 
 function theatro() {

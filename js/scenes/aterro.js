@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, waveTexture, lambert, geo } from './corridor.js';
 import { buildings, trees, palms, lamps, people, umbrellas, placeAt, box, mound, cristo } from './props.js';
 import { facadeMat } from './facade.js';
+import { mat, bx, windowRow, balustrade, column, pediment } from './arch.js';
 
 // Aterro do Flamengo pela rota do Strava da Stefani: de Copacabana, por Botafogo e pelo Aterro
 // até o Santos Dumont (10,9 km) e volta. Eixo tirado do GPX (x = leste, z = sul, em metros).
@@ -73,14 +74,7 @@ function spec() {
     ],
     landmarks: [
       { name: 'Praia de Copacabana', s: 80, build: () => {} },
-      { name: 'Copacabana Palace', s: 2300, build: (ctx, s) => {
-        const g = new THREE.Group();
-        const body = new THREE.Mesh(geo.box(), facadeMat('#f6f3ea', { style: 'balcony', ground: 5 }));
-        body.scale.set(26, 30, 72);
-        const crown = box(28, 1.6, 74, lambert('#e9e2cf'), 0, 30);
-        g.add(body, crown);
-        placeAt(ctx, g, s, 50);
-      } },
+      { name: 'Copacabana Palace', s: 2300, build: (ctx, s) => placeAt(ctx, copaPalace(), s, 50) },
       { name: 'Enseada de Botafogo', s: 5300, build: (ctx, s) => {
         // veleiros parados na enseada
         for (let i = 0; i < 7; i++) placeAt(ctx, sailboat(i), s - 300 + i * 90, -150 - (i % 3) * 60, -0.2);
@@ -179,3 +173,69 @@ function sailboat(i) {
   g.rotation.y = i * 1.3;
   return g;
 }
+
+function copaPalace() {
+  // Copacabana Palace (1923): fachada branca neoclássica de uns 90 m na Avenida Atlântica, simétrica,
+  // com pavilhão central e pavilhões nas pontas um pouco à frente e mais altos, térreo em arcos,
+  // janelas com sacadas de balaústre, cornijas fortes, frontão no centro, marquise e bandeiras.
+  // Fachada voltada para a praia (lado -x local).
+  const g = new THREE.Group();
+  const white = mat('#f7f4ec'), trim = mat('#ece6d6'), shade = mat('#ddd6c4');
+  const L = 88, D = 24, GF = 5.6, FL = 4.1, NF = 5;
+  const top = GF + NF * FL;
+  const FX = -D / 2;
+  bx(g, D, top, L, white, 0, 0, 0);
+  // pavilhões: centro e pontas, avançados e com um andar a mais de ático
+  const pav = [[0, 22, 1.4], [-L / 2 + 6.5, 13, 1.8], [L / 2 - 6.5, 13, 1.8]];
+  for (const [z, w, adv] of pav) {
+    bx(g, D + adv * 2, top + 3.4, w, white, 0, 0, z);
+    bx(g, 0.5, top + 3.4, 0.8, trim, FX - adv - 0.1, 0, z - w / 2 + 0.4); // cunhais
+    bx(g, 0.5, top + 3.4, 0.8, trim, FX - adv - 0.1, 0, z + w / 2 - 0.4);
+  }
+  // base rusticada e arcos do térreo
+  for (let y = 0.9; y < GF - 0.4; y += 0.9) bx(g, 0.2, 0.1, L - 1, shade, FX - 0.08, y, 0);
+  const zsMain = [];
+  for (let z = -L / 2 + 15; z <= -13; z += 3.6) zsMain.push(z, -z);
+  windowRow(g, { fx: FX, dir: -1, zs: zsMain, ys: [0.6], w: 2.4, h: 3, kind: 'arch', frame: '#f2ede0', glass: '#2e3c42', sill: false });
+  for (const [z, w, adv] of pav) {
+    const n = Math.floor((w - 3) / 3.4) + 1;
+    const zs = [...Array(n)].map((_, i) => z - ((n - 1) * 3.4) / 2 + i * 3.4);
+    windowRow(g, { fx: FX - adv, dir: -1, zs, ys: [0.6], w: 2.4, h: 3, kind: 'arch', frame: '#f2ede0', glass: '#2e3c42', sill: false });
+    const ys = [...Array(NF)].map((_, i) => GF + 0.7 + i * FL);
+    windowRow(g, { fx: FX - adv, dir: -1, zs, ys: [...ys, top + 0.6], w: 1.5, h: 2.4, frame: '#f2ede0', glass: '#34444a', balcony: true, balconyColor: '#f4f0e6' });
+  }
+  const ys = [...Array(NF)].map((_, i) => GF + 0.7 + i * FL);
+  windowRow(g, { fx: FX, dir: -1, zs: zsMain, ys, w: 1.5, h: 2.4, frame: '#f2ede0', glass: '#34444a', balcony: true, balconyColor: '#f4f0e6' });
+  // laterais
+  const xs = [-8, -4, 0, 4, 8];
+  for (const zf of [-L / 2, L / 2]) {
+    windowRow(g, { fx: zf, dir: Math.sign(zf), zs: xs, ys, w: 1.5, h: 2.4, frame: '#f2ede0', glass: '#34444a', axis: 'x' });
+  }
+  // cornijas: sobre o térreo e no topo, com balaustrada na cobertura
+  bx(g, D + 1.6, 0.7, L + 1.2, trim, -0.8, GF - 0.1, 0);
+  bx(g, D + 2.2, 1, L + 1.6, trim, -1.1, top, 0);
+  for (const [z, w, adv] of pav) bx(g, D + adv * 2 + 1.4, 0.9, w + 1.2, trim, 0, top + 3.4, z);
+  balustrade(g, { x: FX - 0.6, y: top + 1, len: L - 2, color: '#f4f0e6' });
+  for (const [z, w, adv] of pav) balustrade(g, { x: FX - adv - 0.4, y: top + 4.3, z0: z, len: w - 1, color: '#f4f0e6' });
+  // frontão do pavilhão central e cobertura de telhado baixo
+  pediment(g, { fx: FX - 1.4 + 0.6, y: top + 4.3, z: 0, w: 16, h: 3.6, depth: 1.2, color: '#f4f0e6' });
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4), mat('#8f9aa0'));
+  roof.scale.set(D - 3, 3.2, L - 10);
+  roof.position.set(1, top + 1.6, 0);
+  g.add(roof);
+  // marquise da entrada principal sobre colunas finas, com o nome em dourado
+  bx(g, 6.5, 0.5, 12, white, FX - 1.4 - 3.25, GF - 1.2, 0);
+  bx(g, 0.2, 0.7, 6, mat('#c9a24a', { emissive: '#6a4a10', emissiveIntensity: 0.3 }), FX - 1.4 - 6.5, GF - 1.1, 0);
+  for (const dz of [-5.4, 5.4]) column(g, FX - 1.4 - 6, 0, dz, GF - 1.2, 0.22, '#f4f0e6');
+  // bandeiras no topo do pavilhão central
+  const flags = ['#1f8a4c', '#2b4a8a', '#c8402e'];
+  for (let i = 0; i < 3; i++) {
+    const z = -6 + i * 6;
+    bx(g, 0.14, 6, 0.14, mat('#3a3a3a'), FX + 1, top + 4.3, z);
+    bx(g, 0.05, 1.3, 2, mat(flags[i]), FX + 1, top + 8.8, z + 1.05);
+  }
+  // jardim da frente com palmeiras baixas em vasos
+  bx(g, 6, 0.25, L - 4, mat('#cfc7b6'), FX - 5, 0, 0);
+  return g;
+}
+

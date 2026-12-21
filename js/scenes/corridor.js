@@ -76,9 +76,20 @@ export function buildCorridor(scene, spec) {
   group.add(sun);
 
   // Chão de base (o que fica além das faixas)
-  const base = new THREE.Mesh(new THREE.CircleGeometry(8000, 32), new THREE.MeshLambertMaterial({ color: pal.ground }));
+  // spec.groundHole(axis) devolve um polígono [x, z] no mundo onde o chão some (vale rebaixado)
+  const c0 = axis.at(L / 2);
+  let baseGeo = new THREE.CircleGeometry(8000, 32);
+  if (spec.groundHole) {
+    const sh = new THREE.Shape();
+    sh.absarc(0, 0, 8000, 0, Math.PI * 2, false);
+    const pts = spec.groundHole(axis).map(([x, z]) => new THREE.Vector2(x - c0.x, -(z - c0.z)));
+    if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
+    sh.holes.push(new THREE.Path(pts.reverse()));
+    baseGeo = new THREE.ShapeGeometry(sh, 32);
+  }
+  const base = new THREE.Mesh(baseGeo, new THREE.MeshLambertMaterial({ color: pal.ground }));
   base.rotation.x = -Math.PI / 2;
-  base.position.copy(axis.at(L / 2)).setY(spec.groundY ?? -0.3);
+  base.position.copy(c0).setY(spec.groundY ?? -0.3);
   group.add(base);
 
   // Faixas ao longo do eixo

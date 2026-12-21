@@ -1,5 +1,6 @@
 import * as THREE from '../../vendor/three.min.js';
 import { facadeMat } from './facade.js';
+import { mat, bx, glassMat as ribbonGlass } from './arch.js';
 import { LoopRoute } from '../route.js';
 import { swayMaterial } from '../look.js';
 import { mulberry32, pointInPolygon, makeSky, noise2, lumpyGeometry } from './common.js';
@@ -596,20 +597,48 @@ function makeAfro() {
 
 // Pavilhão da Bienal: prédio enorme e baixo, com faixas horizontais de janelas
 function makeBienal() {
+  // Pavilhão da Bienal (Niemeyer, 1957): caixa branca de 250 x 50 m, três andares de vidro corrido com
+  // caixilhos finos entre lajes brancas, térreo recuado sobre pilotis redondos e a rampa curva aparecendo
+  // por trás do vidro do térreo. Marquise de entrada no meio da fachada voltada para a pista.
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(50, 15, 250), whiteMat());
-  body.position.y = 7.5;
-  g.add(body);
+  const white = mat('#f4f2ec'), whiteShade = mat('#e4e1d8');
+  const L = 250, W = 50, GF = 5, FH = 4.6;
+  const I4 = new THREE.Matrix4();
+  // térreo recuado: vidro escuro e pilotis
+  bx(g, W - 8, GF, L - 8, ribbonGlass('#3d5560', { cellW: 2.5, cellH: GF, w: L - 8, h: GF }), 0, 0, 0);
+  const pil = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.45, GF, 12).translate(0, GF / 2, 0), white, 52);
+  let k = 0;
+  for (const x of [-W / 2 + 1.2, W / 2 - 1.2]) for (let i = 0; i < 26; i++) pil.setMatrixAt(k++, I4.makeTranslation(x, 0, -L / 2 + 5 + i * ((L - 10) / 25)));
+  g.add(pil);
+  // rampa curva do térreo, vista entre os pilotis
+  const ramp = new THREE.Mesh(new THREE.TorusGeometry(9, 0.7, 6, 28, Math.PI * 1.3), white);
+  ramp.rotation.x = Math.PI / 2;
+  ramp.position.set(-W / 2 + 13, 2.6, 18);
+  const rampWall = new THREE.Mesh(new THREE.CylinderGeometry(9.4, 9.4, 1.1, 28, 1, true, 0, Math.PI * 1.3), white);
+  rampWall.material = white.clone();
+  rampWall.material.side = THREE.DoubleSide;
+  rampWall.position.set(-W / 2 + 13, 1.8, 18);
+  g.add(ramp, rampWall);
+  // três andares de vidro corrido entre lajes brancas
+  const band = ribbonGlass('#5f7f8c', { cellW: 1.25, cellH: FH - 1, w: L, h: FH - 1, mullion: '#e9eef0' });
   for (let f = 0; f < 3; f++) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(50.3, 1.3, 250.3), glassMat());
-    strip.position.y = 3.2 + f * 4.4;
-    g.add(strip);
+    const y = GF + f * FH;
+    bx(g, W, 1, L, f === 0 ? white : whiteShade, 0, y, 0);
+    bx(g, W - 0.6, FH - 1, L - 0.6, band, 0, y + 1, 0);
   }
-  // rampa sinuosa característica, vista de fora como um volume curvo na lateral
-  const ramp = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 13, 20, 1, false, 0, Math.PI), whiteMat());
-  ramp.position.set(-25, 6.5, 40);
-  ramp.rotation.y = Math.PI / 2;
-  g.add(ramp);
+  // cobertura e platibanda
+  bx(g, W + 0.4, 1.6, L + 0.4, white, 0, GF + 3 * FH, 0);
+  bx(g, 18, 2.4, 30, whiteShade, 0, GF + 3 * FH + 1.6, -40);
+  bx(g, 12, 2, 22, whiteShade, 0, GF + 3 * FH + 1.6, 60);
+  // marquise de entrada (laje fina sobre colunas esbeltas) saindo para o lado da pista
+  for (const sx of [-1, 1]) {
+    bx(g, 22, 0.5, 14, white, sx * (W / 2 + 11), GF - 0.6, -8);
+    for (const dz of [-5, 5]) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, GF - 0.6, 8), white);
+      c.position.set(sx * (W / 2 + 19), (GF - 0.6) / 2, -8 + dz);
+      g.add(c);
+    }
+  }
   return g;
 }
 
