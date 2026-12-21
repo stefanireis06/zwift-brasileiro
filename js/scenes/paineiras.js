@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
-import { forest, shrubs, people, placeAt, box, mound, cristo, M } from './props.js';
+import { forest, shrubs, verge, people, placeAt, box, mound, cristo, M } from './props.js';
 
 // Estrada das Paineiras, no Parque Nacional da Tijuca: asfalto estreito no meio
 // da Mata Atlântica, fechado para carros, com o Cristo aparecendo entre as árvores.
@@ -45,6 +45,9 @@ function spec() {
       shrubs({ every: 4, offset: [4.8, 6.4], prob: 0.55, colors: ['#e9d36a', '#e6a0b8', '#f0eee4'], size: [0.6, 1.1] }),
       people({ every: 40, offset: [0.6, 3.6], prob: 0.4 }),
       kmStones(),
+      // sub-bosque da Mata Atlântica: a mata fecha até a beira da estrada
+      verge({ every: 1.6, offset: [7.2, 14], prob: 0.95, cap: 900 }),
+      verge({ every: 3, offset: [14, 40], prob: 0.9, salt: 23, cap: 900 }),
     ],
     landmarks: [
       { name: 'Centro de Visitantes Paineiras', s: 80, build: (ctx, s) => {

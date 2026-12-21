@@ -446,7 +446,7 @@ function addTrees(group, rand, trees) {
   trunkGeo.translate(0, 0.5, 0);
   const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: PALETTE.trunk }), n);
   // Copas: até 3 blocos irregulares por árvore, sombreamento facetado
-  const blobs = new THREE.InstancedMesh(lumpyGeometry(1, 0.16, 7), swayMaterial(new THREE.MeshLambertMaterial({ flatShading: true }), 0.025), n * 3);
+  const blobs = new THREE.InstancedMesh(lumpyGeometry(1, 0.16, 7), swayMaterial(new THREE.MeshLambertMaterial(), 0.025), n * 3);
   // Chorão: cone pendente
   const willowGeo = new THREE.ConeGeometry(1, 1, 9, 1, true);
   willowGeo.rotateX(Math.PI);

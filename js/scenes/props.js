@@ -37,8 +37,8 @@ export function trees({ every = 10, offset = [6, 30], prob = 0.75, colors, size 
     every, offset, prob, skip, sides, salt,
     parts: [
       { geo: geo.cyl(5), mat: lambert('#5b4636'), cap },
-      { geo: lumpyGeometry(0.5, 0.16, 3), mat: swayMaterial(lambert('#ffffff', { flatShading: true }), 0.035), cap: cap * 3 },
-      { geo: lumpyGeometry(0.5, 0.22, 11), mat: swayMaterial(lambert('#ffffff', { flatShading: true }), 0.02), cap },
+      { geo: lumpyGeometry(0.5, 0.16, 3), mat: swayMaterial(lambert('#ffffff', {}), 0.035), cap: cap * 3 },
+      { geo: lumpyGeometry(0.5, 0.22, 11), mat: swayMaterial(lambert('#ffffff', {}), 0.02), cap },
       { geo: geo.ball(0), mat: lambert('#ffffff', { emissive: '#3a2a10', emissiveIntensity: 0.25 }), cap: cap * 2 },
     ],
     // Três silhuetas (copa redonda em camadas, copa alta e estreita, copa larga de guarda-chuva),
@@ -145,7 +145,7 @@ export function shrubs({ every = 5, offset = [4.5, 6], prob = 0.7, colors = ['#6
   return {
     every, offset, prob, salt, sides,
     parts: [
-      { geo: lumpyGeometry(0.5, 0.2, 9), mat: lambert('#4f7a3a', { flatShading: true }), cap: 400 },
+      { geo: lumpyGeometry(0.5, 0.2, 9), mat: lambert('#4f7a3a', {}), cap: 400 },
       { geo: geo.ball(1), mat: lambert('#ffffff', { flatShading: true }), cap: 800 },
     ],
     place(r, add) {
@@ -165,7 +165,7 @@ export function forest({ every = 6, offset = [5, 40], prob = 0.95, salt = 8, sid
     every, offset, prob, salt, sides,
     parts: [
       { geo: geo.cyl(5), mat: lambert('#4a3b2e'), cap },
-      { geo: lumpyGeometry(0.5, 0.2, 11), mat: swayMaterial(lambert('#ffffff', { flatShading: true }), 0.03), cap: cap * 2 },
+      { geo: lumpyGeometry(0.5, 0.2, 11), mat: swayMaterial(lambert('#ffffff', {}), 0.03), cap: cap * 2 },
       { geo: new THREE.ConeGeometry(0.5, 0.4, 7, 1, true).rotateX(Math.PI).translate(0, 0.2, 0), mat: lambert('#3f6a30', { flatShading: true, side: THREE.DoubleSide }), cap },
     ],
     place(r, add, { lat }) {
@@ -236,4 +236,81 @@ export function cristo(scale = 1) {
   g.add(head);
   g.scale.setScalar(scale);
   return g;
+}
+
+// Junta geometrias indexadas numa só (folhas, tufos)
+function mergeIndexed(list) {
+  let n = 0;
+  for (const g of list) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = [];
+  let o = 0;
+  for (const g of list) {
+    pos.set(g.attributes.position.array, o * 3);
+    nor.set(g.attributes.normal.array, o * 3);
+    for (const v of g.index.array) idx.push(v + o);
+    o += g.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setIndex(idx);
+  return out;
+}
+let TUFT = null, FERN = null;
+function tuftGeo() {
+  if (TUFT) return TUFT;
+  const parts = [];
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2, h = 0.7 + ((i * 37) % 10) / 20;
+    const c = new THREE.ConeGeometry(0.07, h, 4).translate(0, h / 2, 0);
+    c.rotateZ(0.35 * Math.cos(a)).rotateX(0.35 * Math.sin(a));
+    c.translate(Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12);
+    parts.push(c);
+  }
+  return (TUFT = mergeIndexed(parts));
+}
+function fernGeo() {
+  // leque de folhas compridas, inclinadas para fora (samambaia, folhagem larga)
+  if (FERN) return FERN;
+  const parts = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const leaf = new THREE.SphereGeometry(0.5, 6, 4);
+    leaf.scale(0.22, 0.05, 0.75).translate(0, 0, 0.62).rotateX(-0.55).rotateY(a).translate(0, 0.25, 0);
+    parts.push(leaf);
+  }
+  return (FERN = mergeIndexed(parts));
+}
+
+// Beira de caminho cheia: capim, samambaias, folhagens largas e flores tropicais em espiga
+export function verge({ every = 2.2, offset = [3.4, 9], prob = 0.85, salt = 21, sides, greens = ['#4f8a34', '#5f9a3a', '#3f7a32', '#6fa844', '#2f6a2c'], flowers = ['#e2583e', '#f2a23a', '#f2c84b', '#ff8fb6'], cap = 700 }) {
+  const pal = greens.map(C), fl = flowers.map(C);
+  return {
+    every, offset, prob, salt, sides,
+    parts: [
+      { geo: tuftGeo(), mat: swayMaterial(lambert('#ffffff', { flatShading: true }), 0.05), cap },
+      { geo: fernGeo(), mat: swayMaterial(lambert('#ffffff', { flatShading: true, side: THREE.DoubleSide }), 0.04), cap },
+      { geo: new THREE.ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0), mat: lambert('#ffffff', { emissive: '#3a1a08', emissiveIntensity: 0.25 }), cap },
+      { geo: lumpyGeometry(0.5, 0.22, 17), mat: swayMaterial(lambert('#ffffff', {}), 0.02), cap },
+    ],
+    place(r, add) {
+      const g = pick(r, pal).clone().offsetHSL((r() - 0.5) * 0.03, 0, (r() - 0.5) * 0.08);
+      const k = r();
+      if (k < 0.4) {
+        for (let i = 0; i < 3; i++) add(0, (r() - 0.5) * 1.4, 0, (r() - 0.5) * 1.6, 1 + r() * 0.8, 0.8 + r() * 0.9, 1 + r() * 0.8, r() * 6, g);
+      } else if (k < 0.72) {
+        const sc = 1.2 + r() * 1.6;
+        add(1, 0, 0, 0, sc, sc * (0.9 + r() * 0.5), sc, r() * 6, g);
+        if (r() < 0.45) {
+          // espigas de helicônia / bromélia
+          const f = pick(r, fl);
+          for (let i = 0; i < 2 + Math.floor(r() * 2); i++) add(2, (r() - 0.5) * 0.8, sc * 0.4 + r() * 0.5, (r() - 0.5) * 0.8, 0.16, 0.6, 0.16, 0, f);
+        }
+      } else {
+        const b = 1 + r() * 1.6;
+        add(3, 0, b * 0.3, 0, b * 1.6, b * 1.1, b * 1.4, r() * 6, g.clone().offsetHSL(0, 0, -0.04));
+        if (r() < 0.3) add(0, b * 0.8, 0, 0, 1.2, 1, 1.2, r() * 6, g);
+      }
+    },
+  };
 }

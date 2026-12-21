@@ -257,6 +257,8 @@ export class Race {
       this.finishArch = this.structure(fin, { text: 'CHEGADA', sub: `${km} KM`, finish: true, crowd: 30 });
     }
     this.board(start, sc, km);
+    // placas de quilometragem na beira da rota, à direita de quem vem
+    for (let k = 1; k * 1000 < goalM - 60; k++) this.kmSign(this.frame(k * 1000), k);
     const r = world.race;
     // retorno: só quando a meta passa da ponta da ida
     if (r && !r.closed && goalM > r.oneWay - 20) this.turnaround(r);
@@ -409,6 +411,33 @@ export class Race {
       g.add(l);
     }
     g.add(panel);
+    this.group.add(g);
+  }
+
+  kmSign(f, k) {
+    const g = new THREE.Group();
+    const left = new THREE.Vector3(Math.cos(f.heading), 0, -Math.sin(f.heading));
+    g.position.copy(f.center).addScaledVector(left, -(f.half + 1.1));
+    g.rotation.y = f.heading + Math.PI;
+    const tex = canvasTex(192, 256, (x, w, h) => {
+      x.fillStyle = '#1f4f8a';
+      x.fillRect(0, 0, w, h);
+      x.strokeStyle = '#f6f1e4';
+      x.lineWidth = 8;
+      x.strokeRect(10, 10, w - 20, h - 20);
+      x.fillStyle = '#f6f1e4';
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.font = FONT(800, k > 9 ? 96 : 120);
+      x.fillText(String(k), w / 2, 108);
+      x.font = FONT(700, 54);
+      x.fillText('km', w / 2, 196);
+    });
+    const face = lam({ map: tex }), edge = lam({ color: '#173c6a' });
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.4, 0.08), [edge, edge, edge, edge, face, face]);
+    panel.position.y = 2.1;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.1, 6).translate(0, 1.05, 0), lam({ color: '#8d938d' }));
+    g.add(post, panel);
     this.group.add(g);
   }
 

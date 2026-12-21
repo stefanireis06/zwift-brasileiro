@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
-import { forest, shrubs, people, placeAt, box, mound, M } from './props.js';
+import { forest, shrubs, verge, people, placeAt, box, mound, M } from './props.js';
 
 // Estrada da Graciosa (PR-410): calçamento de pedra no meio da Mata Atlântica da Serra do Mar,
 // com hortênsias na beira e recantos de parada. Ida e volta de 30 km.
@@ -43,6 +43,8 @@ function spec() {
       shrubs({ every: 3.2, offset: [4.6, 6], prob: 0.75 }),
       people({ every: 300, offset: [5, 6], prob: 0.3 }),
       curbs(),
+      verge({ every: 1.8, offset: [6.4, 14], prob: 0.9, flowers: ['#7f9fe0', '#e6a0b8', '#f2c84b', '#e2583e'] }),
+      verge({ every: 3.2, offset: [14, 36], prob: 0.85, salt: 24 }),
     ],
     landmarks: [
       { name: 'Portal da Graciosa', s: 150, build: (ctx, s) => {

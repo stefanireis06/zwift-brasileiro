@@ -55,6 +55,22 @@ export function lumpyGeometry(radius, amount, seed) {
     v.y *= v.y < 0 ? 0.7 : 1; // fundo achatado
     pos.setXYZ(i, v.x, v.y, v.z);
   }
+  // normais suaves: soma as normais das faces que dividem o mesmo ponto (copa macia, sem facetas)
   geo.computeVertexNormals();
+  const nor = geo.attributes.normal, acc = new Map(), key = (i) => `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+  for (let i = 0; i < pos.count; i++) {
+    const k = key(i), a = acc.get(k) || [0, 0, 0];
+    a[0] += nor.getX(i); a[1] += nor.getY(i); a[2] += nor.getZ(i);
+    acc.set(k, a);
+  }
+  for (let i = 0; i < pos.count; i++) {
+    const a = acc.get(key(i));
+    v.set(a[0], a[1], a[2]).normalize();
+    // um pouco da direção radial deixa a copa ainda mais redonda na luz
+    const r = new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)).normalize();
+    v.lerp(r, 0.35).normalize();
+    nor.setXYZ(i, v.x, v.y, v.z);
+  }
+  nor.needsUpdate = true;
   return geo;
 }

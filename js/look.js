@@ -28,8 +28,8 @@ export function installLook() {
     `vec3 CustomToneMapping( vec3 color ) {
       color *= toneMappingExposure;
       float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
-      color = mix( vec3( l ), color, 1.18 );
-      vec3 cool = vec3( 0.90, 0.95, 1.10 ), warm = vec3( 1.06, 1.0, 0.90 );
+      color = mix( vec3( l ), color, 1.26 );
+      vec3 cool = vec3( 0.90, 0.95, 1.10 ), warm = vec3( 1.08, 1.01, 0.88 );
       color *= mix( cool, warm, smoothstep( 0.05, 0.7, l ) );
       color = color / ( 1.0 + max( color - 0.85, 0.0 ) * 0.9 );
       return max( color, 0.0 );

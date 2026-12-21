@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
-import { shrubs, placeAt, box, mound } from './props.js';
+import { shrubs, verge, placeAt, box, mound } from './props.js';
 import { swayMaterial } from '../look.js';
 
 // Serra do Rio do Rastro (SC-390): de Lauro Müller ao Mirante, 12 km de curvas, e volta.
@@ -51,6 +51,7 @@ function spec() {
       guardrail(),
       araucarias({ every: 12, offset: [22, 60], sides: [1], prob: 0.55 }),
       
+      verge({ every: 2.4, offset: [4.6, 8.6], sides: [1], prob: 0.8, greens: ['#6f9a4a', '#7fa855', '#5f8a42', '#8aa860'], flowers: ['#f2c84b', '#f4f1e6', '#e6a0b8'] }),
       shrubs({ every: 4, offset: [5, 7.5], sides: [1], prob: 0.6, colors: ['#e9d8f0', '#f2c84b', '#f4f1e6', '#c9a3e0'], size: [0.5, 0.9] }),
     ],
     landmarks: [

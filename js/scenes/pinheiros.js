@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
-import { buildings, trees, lamps, people, shrubs, placeAt, box } from './props.js';
+import { buildings, trees, lamps, people, shrubs, verge, placeAt, box } from './props.js';
 import { facadeMat } from './facade.js';
 
 // Ciclovia do Rio Pinheiros: margem oeste, do Villa-Lobos à Ponte João Dias (10 km) e volta.
@@ -59,6 +59,8 @@ function spec() {
     ],
     props: [
       trees({ every: 11, offset: [3.2, 4.2], sides: [1], prob: 0.6, size: [1.8, 3], trunk: [2, 3.5], salt: 13 }),
+      verge({ every: 2.6, offset: [2.8, 5.4], sides: [-1], prob: 0.7, cap: 500 }),
+      verge({ every: 3, offset: [2.8, 4.4], sides: [1], prob: 0.6, salt: 25, cap: 400 }),
       shrubs({ every: 5, offset: [3.6, 4.4], sides: [-1], prob: 0.5, colors: ['#e05a8a', '#f2c84b', '#8f6ad8'] }),
       lamps({ every: 45, offset: [2.7, 2.7], sides: [-1], height: 5 }),
       people({ every: 70, offset: [0.6, 1.4], prob: 0.4, sides: [1, -1] }),
