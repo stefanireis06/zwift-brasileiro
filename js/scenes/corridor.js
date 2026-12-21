@@ -88,8 +88,12 @@ export function buildCorridor(scene, spec) {
   const landmarks = [];
   const ctx = { axis, group, THREE, rand: mulberry32(spec.seed || 7) };
   for (const lm of spec.landmarks || []) {
+    const n0 = group.children.length;
     if (lm.build) lm.build(ctx, lm.s);
-    landmarks.push({ name: lm.name, d: lm.s });
+    // caixa do que o marco construiu (usada para enquadrar fotos dos marcos)
+    const bb = new THREE.Box3();
+    for (const o of group.children.slice(n0)) bb.expandByObject(o);
+    landmarks.push({ name: lm.name, d: lm.s, box: bb.isEmpty() ? null : bb });
     if (!spec.closed && lm.both !== false) landmarks.push({ name: lm.name, d: lap - lm.s, back: true });
   }
   landmarks.sort((a, b) => a.d - b.d);
