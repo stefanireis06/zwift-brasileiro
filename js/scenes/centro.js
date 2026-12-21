@@ -64,6 +64,7 @@ function spec() {
       { name: 'Catedral da Sé', s: 860, build: (ctx, s) => placeAt(ctx, catedral(), s, -62) },
       { name: 'Pátio do Colégio', s: 1370, build: (ctx, s) => placeAt(ctx, patio(), s, -40) },
       { name: 'Farol Santander', s: 1740, build: (ctx, s) => placeAt(ctx, farol(), s, 52) },
+      { name: 'Edifício Martinelli', s: 1880, build: (ctx, s) => placeAt(ctx, martinelli(), s, 46) },
       { name: 'Mosteiro de São Bento', s: 2010, build: (ctx, s) => placeAt(ctx, saoBento(), s, -46) },
       { name: 'Estação da Luz', s: 3160, build: (ctx, s) => placeAt(ctx, luz(), s, -60) },
       { name: 'Pinacoteca', s: 3320, build: (ctx, s) => placeAt(ctx, pinacoteca(), s, -62) },
@@ -79,7 +80,7 @@ function spec() {
 
 // Áreas abertas sem prédios repetidos (praças e marcos grandes)
 function clear(s, side) {
-  const zones = [[0, 200, 0], [6080, 6140, 0], [780, 950, -1], [1310, 1440, -1], [1680, 1800, 1], [1950, 2080, -1],
+  const zones = [[0, 200, 0], [6080, 6140, 0], [780, 950, -1], [1310, 1440, -1], [1680, 1950, 1], [1950, 2080, -1],
     [3080, 3250, -1], [3260, 3390, -1], [4920, 5030, -1], [5220, 5640, -1], [5930, 6060, -1]];
   return zones.some(([a, b, sd]) => s > a && s < b && (sd === 0 || sd === side));
 }
@@ -171,6 +172,32 @@ function farol() {
     g.add(seg);
   }
   g.add(box(14.2, 2.4, 0.3, lambert('#c8352c', { emissive: '#7a1a14', emissiveIntensity: 0.4 }), 0, 133, -7.2));
+  return g;
+}
+
+function martinelli() {
+  // Edifício Martinelli (1929): o primeiro arranha-céu de São Paulo. Quarteirão inteiro em tom
+  // rosado, base larga, torre central escalonada com cornijas brancas e o "palacete" no topo.
+  // Posição aproximada: na esquina da São Bento com a São João, perto do Farol Santander.
+  const g = new THREE.Group();
+  const pink = facadeMat('#d9a48c', { style: 'arch', cellW: 3, cellH: 3.6 });
+  const cream = lambert('#f1e8d8');
+  const roof = lambert('#b8553f');
+  g.add(box(46, 34, 30, pink, 0, 0));
+  g.add(box(47.5, 1.4, 31.5, cream, 0, 33));
+  g.add(box(30, 40, 22, pink, 0, 34));
+  g.add(box(31.5, 1.4, 23.5, cream, 0, 73));
+  g.add(box(20, 22, 16, pink, 0, 74));
+  g.add(box(21.5, 1.2, 17.5, cream, 0, 95));
+  // palacete do Comendador no topo: casa com telhado de quatro águas
+  g.add(box(12, 6, 10, lambert('#e7d2bf'), 0, 96));
+  const hip = new THREE.Mesh(new THREE.ConeGeometry(8.6, 4.2, 4), roof);
+  hip.rotation.y = Math.PI / 4;
+  hip.scale.set(1, 1, 0.84);
+  hip.position.y = 104.1;
+  g.add(hip);
+  // marquise e letreiro na base
+  g.add(box(46.5, 0.8, 3, cream, 0, 5, -16));
   return g;
 }
 

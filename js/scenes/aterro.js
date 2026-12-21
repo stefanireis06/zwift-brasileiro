@@ -9,6 +9,9 @@ import { facadeMat } from './facade.js';
 const AXIS = [[0, 0], [-35, -140], [-51, -270], [-45, -406], [-26, -530], [0, -634], [36, -744], [79, -856], [129, -964], [197, -1087], [272, -1207], [348, -1311], [435, -1412], [535, -1512], [640, -1605], [757, -1696], [871, -1779], [961, -1839], [1037, -1888], [1127, -1941], [1243, -2003], [1376, -2073], [1502, -2141], [1576, -2211], [1571, -2303], [1517, -2423], [1454, -2549], [1398, -2660], [1336, -2785], [1267, -2923], [1216, -3046], [1192, -3166], [1190, -3286], [1216, -3392], [1274, -3495], [1345, -3603], [1377, -3711], [1330, -3805], [1234, -3875], [1115, -3926], [989, -3959], [891, -4004], [825, -4085], [780, -4188], [763, -4287], [774, -4386], [810, -4493], [871, -4590], [947, -4665], [1032, -4705], [1134, -4692], [1256, -4630], [1374, -4575], [1485, -4574], [1595, -4626], [1698, -4704], [1793, -4792], [1873, -4885], [1923, -4979], [1939, -5073], [1918, -5171], [1858, -5270], [1773, -5353], [1694, -5424], [1639, -5503], [1606, -5601], [1594, -5717], [1610, -5853], [1646, -6000], [1684, -6132], [1712, -6235], [1737, -6324], [1761, -6412], [1786, -6501], [1810, -6589], [1835, -6678], [1858, -6769], [1873, -6864], [1865, -6962], [1828, -7061], [1761, -7153], [1674, -7234], [1582, -7320], [1509, -7420], [1474, -7534], [1475, -7652], [1500, -7761], [1552, -7865], [1634, -7974], [1726, -8061], [1815, -8109], [1911, -8133], [2010, -8155], [2076, -8161]];
 const ONE = 10916;
 
+// Morro da Glória fica livre de prédios para a igreja aparecer
+const gloria = (s) => s > 8960 && s < 9290;
+
 export const ATERRO = {
   id: 'aterro',
   name: 'Aterro do Flamengo',
@@ -59,8 +62,8 @@ function spec() {
     props: [
       palms({ every: 15, offset: [8, 10], sides: [-1], prob: 0.85, skip: (s) => !inR(s, COPA) }),
       umbrellas({ every: 8, offset: [16, 60], prob: 0.55, skip: (s) => !inR(s, COPA) }),
-      buildings({ every: 22, offset: [36, 42], h: [24, 44], w: [18, 26], d: [18, 24], sides: [1], colors: cityCols, styles: ['balcony', 'grid'], clearance: 26 }),
-      buildings({ every: 30, offset: [70, 110], h: [30, 60], sides: [1], salt: 9, colors: cityCols, styles: ['balcony', 'band'], clearance: 30 }),
+      buildings({ every: 22, offset: [36, 42], h: [24, 44], w: [18, 26], d: [18, 24], sides: [1], colors: cityCols, styles: ['balcony', 'grid'], clearance: 26, skip: gloria }),
+      buildings({ every: 30, offset: [70, 110], h: [30, 60], sides: [1], salt: 9, colors: cityCols, styles: ['balcony', 'band'], clearance: 30, skip: gloria }),
       buildings({ every: 24, offset: [34, 40], h: [18, 36], sides: [-1], salt: 15, colors: cityCols, styles: ['grid', 'balcony'], clearance: 26, skip: (s) => !inR(s, CITY) }),
       // Aterro: árvores do parque de Burle Marx, palmeiras imperiais em fila
       trees({ every: 9, offset: [10, 90], sides: [-1], prob: 0.7, salt: 21, skip: (s) => !inR(s, BAY), colors: ['#3f7a3a', '#4f8a40', '#5f9a48', '#6fa452', '#2f6a34'] }),
@@ -81,6 +84,30 @@ function spec() {
       { name: 'Enseada de Botafogo', s: 5300, build: (ctx, s) => {
         // veleiros parados na enseada
         for (let i = 0; i < 7; i++) placeAt(ctx, sailboat(i), s - 300 + i * 90, -150 - (i % 3) * 60, -0.2);
+      } },
+      { name: 'Praia do Flamengo', s: 7400, build: () => {} },
+      { name: 'Outeiro da Glória', s: 9120, build: (ctx, s) => {
+        // Igreja de Nossa Senhora da Glória do Outeiro: pequena igreja barroca branca, nave
+        // octogonal e torre única, no alto de um morrinho verde do lado da cidade. Posição aproximada.
+        const g = new THREE.Group();
+        const hill = new THREE.Mesh(new THREE.SphereGeometry(30, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), lambert('#5f8f47', { flatShading: true }));
+        hill.scale.set(1, 0.55, 0.8);
+        g.add(hill);
+        const white = lambert('#f4f1e8'), stone = lambert('#9c9488');
+        const nave = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 7, 8), white);
+        nave.position.y = 16.5 + 3.5;
+        g.add(nave);
+        const dome = new THREE.Mesh(new THREE.ConeGeometry(4.6, 3, 8), lambert('#7a8e8f'));
+        dome.position.y = 16.5 + 8.5;
+        g.add(dome);
+        g.add(box(3.4, 12, 3.4, white, 0, 16.5, 5.6));
+        g.add(box(3.8, 0.6, 3.8, stone, 0, 28.5, 5.6));
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(1.9, 4, 4), lambert('#7a8e8f'));
+        spire.rotation.y = Math.PI / 4;
+        spire.position.set(0, 31, 5.6);
+        g.add(spire);
+        for (const y of [16.5, 23.5]) g.add(box(8.8, 0.5, 8.8, stone, 0, y, 0));
+        placeAt(ctx, g, s, 72);
       } },
       { name: 'Marina da Glória', s: 9300, build: (ctx, s) => {
         const pier = box(4, 0.6, 120, lambert('#c9bfa9'));
