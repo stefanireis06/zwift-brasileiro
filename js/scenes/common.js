@@ -23,9 +23,9 @@ export function pointInPolygon(x, z, poly) {
 }
 
 // Céu estilizado: cúpula em degradê com halo do sol e nuvens (ver js/look.js).
-export function makeSky(top, bottom) {
+export function makeSky(top, bottom, sunDir, glow = 0) {
   const g = new THREE.Group();
-  g.add(makeSkyDome(top, bottom), makeClouds(bottom));
+  g.add(sunDir ? makeSkyDome(top, bottom, sunDir, glow) : makeSkyDome(top, bottom), makeClouds(bottom));
   g.userData.followCamera = true;
   return g;
 }

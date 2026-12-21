@@ -69,10 +69,12 @@ export function buildCorridor(scene, spec) {
   const pal = spec.palette;
   scene.background = new THREE.Color(pal.horizon);
   scene.fog = new THREE.Fog(pal.fog || pal.horizon, spec.fogNear ?? 90, spec.fogFar ?? 760);
-  group.add(makeSky(pal.sky, pal.horizon));
+  const sunDir = spec.sunPos ? new THREE.Vector3(...spec.sunPos).normalize() : null;
+  group.add(makeSky(pal.sky, pal.horizon, sunDir, spec.sunGlow || 0));
   group.add(new THREE.HemisphereLight(pal.hemiSky || '#fff6e6', pal.hemiGround || '#6b7a4a', spec.hemi ?? 1.45));
   const sun = new THREE.DirectionalLight(pal.sun || '#ffe2b8', spec.sunI ?? 2.0);
   sun.position.set(...(spec.sunPos || [-400, 300, 200]));
+  if (sunDir) sun.userData.dir = sunDir.clone();
   group.add(sun);
 
   // Chão de base (o que fica além das faixas)
@@ -137,7 +139,7 @@ export function buildCorridor(scene, spec) {
     landmarks,
     update(t, d) {
       refresh(axisS(d || 0));
-      if (spec.update) spec.update(t, ctx);
+      if (spec.update) spec.update(t, ctx, axisS(d || 0));
     },
   };
 }

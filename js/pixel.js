@@ -15,6 +15,7 @@ export class PixelPipeline {
     this.px = opts.px || 0; // tamanho do pixel em px CSS (0 = automático)
     this.extra = 0; // pixel maior se o aparelho estiver lento
     this.enabled = opts.enabled !== false;
+    this.noSharp = /nosharp/.test(location.search);
     this.rt = new THREE.WebGLRenderTarget(4, 4, {
       type: THREE.HalfFloatType,
       minFilter: THREE.NearestFilter,
@@ -180,7 +181,7 @@ export class PixelPipeline {
     r.autoClear = true;
     r.render(this.qScene, this.qCam);
     // 3) placas e textos de novo, nítidos, por cima
-    if (this.hasSharp) {
+    if (this.hasSharp && !this.noSharp) {
       r.autoClear = false;
       camera.layers.set(SHARP_LAYER);
       const bg = scene.background;

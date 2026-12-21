@@ -115,8 +115,10 @@ export function setupShadows(renderer, scene, root) {
   sun.shadow.radius = 3;
   sun.shadow.intensity = 0.72; // sombra mais clara, sem buraco escuro debaixo das copas
   if (!sun.target.parent) scene.add(sun.target);
-  sun.position.copy(SUN_DIR).multiplyScalar(200);
-  sun.userData.dir = sun.position.clone().normalize();
+  // cenários com sol próprio (ex.: pôr do sol) guardam a direção em userData.dir
+  const dir = sun.userData.dir ? sun.userData.dir.clone().normalize() : SUN_DIR.clone();
+  sun.position.copy(dir).multiplyScalar(200);
+  sun.userData.dir = dir;
 
   const box = new THREE.Box3(), size = new THREE.Vector3();
   root.traverse((o) => {
@@ -148,20 +150,22 @@ export function followShadow(sun, target) {
 
 // ---------- Céu ----------
 // Cúpula em degradê de três cores, com halo do sol e nuvens fofas ao redor.
-export function makeSkyDome(top, horizon) {
+export function makeSkyDome(top, horizon, sunDir = SUN_DIR, glow = 0) {
   const t = new THREE.Color(top), h = new THREE.Color(horizon);
   const zen = t.clone().offsetHSL(0.01, 0.12, -0.08);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { zen: { value: zen }, top: { value: t }, hor: { value: h }, sun: { value: SUN_DIR } },
+    uniforms: { zen: { value: zen }, top: { value: t }, hor: { value: h }, sun: { value: sunDir }, glow: { value: glow } },
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `uniform vec3 zen, top, hor, sun; varying vec3 vDir;
+    fragmentShader: `uniform vec3 zen, top, hor, sun; uniform float glow; varying vec3 vDir;
       void main(){
         vec3 d = normalize(vDir);
         float y = max(d.y, 0.0);
         vec3 c = mix(hor, top, smoothstep(0.0, 0.28, pow(y, 0.7)));
         c = mix(c, zen, smoothstep(0.3, 1.0, y));
         float s = max(dot(d, sun), 0.0);
-        c += vec3(1.0, 0.86, 0.6) * (pow(s, 10.0) * 0.28 + pow(s, 180.0) * 0.6);
+        // halo do sol mais contido (no pixel um halo largo vira discos), e um brilho largo opcional (pôr do sol)
+        c += vec3(1.0, 0.86, 0.6) * (pow(s, 24.0) * 0.18 + pow(s, 180.0) * 0.6);
+        c += vec3(1.0, 0.62, 0.32) * glow * (pow(s, 5.0) * 0.45 + pow(s, 60.0) * 0.5) * (1.0 - smoothstep(0.0, 0.5, d.y));
         c = mix(c, hor * 1.02, smoothstep(0.04, -0.04, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>

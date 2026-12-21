@@ -283,10 +283,10 @@ function fernGeo() {
 }
 
 // Beira de caminho cheia: capim, samambaias, folhagens largas e flores tropicais em espiga
-export function verge({ every = 2.2, offset = [3.4, 9], prob = 0.85, salt = 21, sides, greens = ['#4f8a34', '#5f9a3a', '#3f7a32', '#6fa844', '#2f6a2c'], flowers = ['#e2583e', '#f2a23a', '#f2c84b', '#ff8fb6'], cap = 700 }) {
+export function verge({ every = 2.2, offset = [3.4, 9], prob = 0.85, salt = 21, sides, skip, greens = ['#4f8a34', '#5f9a3a', '#3f7a32', '#6fa844', '#2f6a2c'], flowers = ['#e2583e', '#f2a23a', '#f2c84b', '#ff8fb6'], cap = 700 }) {
   const pal = greens.map(C), fl = flowers.map(C);
   return {
-    every, offset, prob, salt, sides,
+    every, offset, prob, salt, sides, skip,
     parts: [
       { geo: tuftGeo(), mat: swayMaterial(lambert('#ffffff', { flatShading: true }), 0.05), cap },
       { geo: fernGeo(), mat: swayMaterial(lambert('#ffffff', { flatShading: true, side: THREE.DoubleSide }), 0.04), cap },

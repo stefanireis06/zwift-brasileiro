@@ -5,11 +5,13 @@ Simulador pessoal de corrida e bike indoor com cenários brasileiros em 3D, feit
 - Sem build: HTML, CSS e módulos JS estáticos, com Three.js em `vendor/`.
 - Teste local: `python3 -m http.server` e abra `http://localhost:8000`.
 - `?stats` mostra fps; `?fast=20` acelera o tempo (só para testes).
+- `?nopx` desliga o visual 16-bit (para comparar); `?px=3` fixa o tamanho do pixel.
 
 ## Estrutura
 - `js/main.js`: telas, laço principal e câmera
 - `js/workout.js`: treino por trechos, + e −, meta de distância
 - `js/runner.js`: personagem e animação de corrida
-- `js/scenes/`: cenários (hoje, Ibirapuera)
+- `js/scenes/`: cenários (10 rotas + Niterói ao pôr do sol, `niteroi.js`, pelo GPX do Strava)
+- `js/pixel.js`: visual 16-bit (imagem pequena ampliada, paleta, traço perto, placas nítidas por cima)
 - `js/wakelock.js`: mantém a tela ligada
 - `sw.js`: cache para abrir offline

@@ -8,8 +8,9 @@ import { ATERRO } from './aterro.js';
 import { GRACIOSA } from './graciosa.js';
 import { PINHEIROS } from './pinheiros.js';
 import { RASTRO } from './rastro.js';
+import { NITEROI } from './niteroi.js';
 
-// Catálogo: 5 cenários de corrida e 5 de bike (lista escolhida pela Stefani).
+// Catálogo: 5 cenários de corrida e 6 de bike (lista escolhida pela Stefani).
 export const SCENES = [
   { ...IBIRAPUERA, goalKm: 5, shape: IBIRAPUERA_CONTROL, short: 'voltas no parque' },
   CENTRO,
@@ -21,4 +22,5 @@ export const SCENES = [
   PINHEIROS,
   GRACIOSA,
   RASTRO,
+  NITEROI,
 ];
