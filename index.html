@@ -13,7 +13,7 @@
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
   <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/app.css?v=6">
+  <link rel="stylesheet" href="css/app.css?v=7">
   <title>Treino BR</title>
 </head>
 <body>
@@ -53,6 +53,26 @@
         <span class="week-txt"><span id="weekLabel" class="label">últimos 7 dias</span><span id="weekNote" class="week-note"></span></span>
         <span class="week-go">Histórico</span>
       </button>
+
+      <div id="planCard" class="plan">
+        <div class="plan-top">
+          <p id="planWhen" class="label"></p>
+          <div class="plan-nav">
+            <button id="planPrev" aria-label="Treino anterior"><svg><use href="#i-back"/></svg></button>
+            <button id="planNext" aria-label="Próximo treino"><svg class="flip"><use href="#i-back"/></svg></button>
+          </div>
+        </div>
+        <p id="planTitle" class="plan-title"></p>
+        <p id="planNote" class="plan-note"></p>
+        <div class="plan-actions">
+          <button id="planLoad" class="plan-load">Carregar treino</button>
+          <button id="speedsBtn" class="plan-ghost" aria-expanded="false" aria-controls="speeds">Ajustar velocidades</button>
+        </div>
+        <div id="speeds" class="speeds" hidden>
+          <p class="note">Suas velocidades de cada zona. Os treinos do plano usam estes valores.</p>
+          <div id="speedRows"></div>
+        </div>
+      </div>
 
       <div class="block">
         <p class="label">Cenário</p>
@@ -183,6 +203,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=6"></script>
+  <script type="module" src="js/main.js?v=7"></script>
 </body>
 </html>

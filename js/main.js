@@ -4,6 +4,7 @@ import { Runner } from './runner.js';
 import { Workout, DEFAULTS, loadLast, saveLast, totalMinutes, totalKm, fmtTime, fmtPace, fmtNum } from './workout.js';
 import { keepAwake } from './wakelock.js';
 import { profileSVG } from './profile.js';
+import { ZONES, defaultSpeeds, planned, nextPlanned, isToday, buildWorkout } from './plan.js';
 import { loadHistory, addWorkout, recordsOf, weekTotals, recommend, deleteWorkout, PR_DISTANCES } from './history.js';
 
 const $ = (id) => document.getElementById(id);
@@ -58,6 +59,8 @@ const CAM_VIEWS = {
     { back: 0.4, up: 1.4, side: 4.8, ahead: 0.6 },
   ],
 };
+cfg.speeds = cfg.speeds || {};
+for (const m of ['run', 'bike']) cfg.speeds[m] = { ...defaultSpeeds(m), ...(cfg.speeds[m] || {}) };
 const mode = () => cfg.mode;
 const plan = () => cfg[cfg.mode];
 
@@ -262,21 +265,36 @@ function renderSegments() {
     del.setAttribute('aria-label', `Remover trecho ${i + 1}`);
     del.disabled = segs.length === 1;
     const num = (el) => parseFloat(el.value.replace(',', '.')) || 0;
+    const edited = () => {
+      if (plan().planDate) {
+        plan().planDate = null;
+        renderPlan();
+      }
+    };
     min.addEventListener('input', () => {
       s.min = num(min);
+      edited();
       pace.textContent = paceText(s.kmh);
       renderSegSummary();
     });
     kmh.addEventListener('input', () => {
       s.kmh = num(kmh);
+      edited();
       pace.textContent = paceText(s.kmh);
       renderSegSummary();
     });
     del.addEventListener('click', () => {
       segs.splice(i, 1);
+      edited();
       renderSegments();
     });
     row.append(n, min, kmh, pace, del);
+    if (s.label) {
+      const lb = document.createElement('span');
+      lb.className = 'seg-label';
+      lb.textContent = s.label;
+      row.appendChild(lb);
+    }
     box.appendChild(row);
   });
   document.querySelector('.seg-head span:nth-child(4)').textContent = mode() === 'run' ? 'ritmo' : 'km';
@@ -308,8 +326,139 @@ function renderWeek() {
       : `nenhum treino de ${mode() === 'run' ? 'corrida' : 'bike'} esta semana`;
 }
 
+// ---------- Treino do plano ----------
+const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const MO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const dkey = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+let planIdx = { run: null, bike: null };
+
+function planList() {
+  return planned(mode());
+}
+function currentPlanItem() {
+  const list = planList();
+  if (planIdx[mode()] == null) {
+    const nx = nextPlanned(mode());
+    planIdx[mode()] = nx ? list.indexOf(nx) : list.length - 1;
+  }
+  return list[planIdx[mode()]];
+}
+function planSummary(p, w) {
+  const segs = w.segments;
+  const main = segs.filter((x) => !/Aquecimento|Desaquecimento|Recuperação|Giro leve/.test(x.label));
+  const top = Math.max(...main.map((x) => x.kmh));
+  const mins = totalMinutes(segs);
+  const parts = [`${fmtKm(w.goalKm)} km`, `${fmtKm(Math.round(mins))} min`];
+  if (main.length && top) parts.push(mode() === 'run' && top >= cfg.speeds.run.tempo ? `pico de ${fmtNum(top)} km/h` : `${fmtNum(top)} km/h`);
+  return parts.join(', ');
+}
+function renderPlan() {
+  const p = currentPlanItem();
+  const card = $('planCard');
+  if (!p) {
+    card.hidden = true;
+    return;
+  }
+  card.hidden = false;
+  const list = planList();
+  const i = planIdx[mode()];
+  const today = isToday(p);
+  const d = p.date;
+  const dateTxt = `${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]}`;
+  const when = $('planWhen');
+  when.textContent = today ? `Hoje, ${dateTxt}` : `${dateTxt}, semana ${p.week}`;
+  when.classList.toggle('now', today);
+  card.classList.toggle('today', today);
+  $('planTitle').textContent = p.title;
+  const w = buildWorkout(p, mode(), cfg.speeds[mode()]);
+  const note = planSummary(p, w) + (p.note ? `. ${p.note}` : '');
+  $('planNote').textContent = note;
+  $('planPrev').disabled = i <= 0;
+  $('planNext').disabled = i >= list.length - 1;
+  const loaded = plan().planDate === dkey(d);
+  const btn = $('planLoad');
+  btn.disabled = loaded;
+  btn.textContent = loaded ? 'Carregado' : 'Carregar treino';
+  renderSpeeds();
+}
+function loadPlanItem(p) {
+  const w = buildWorkout(p, mode(), cfg.speeds[mode()]);
+  plan().segments = w.segments.map((x) => ({ ...x }));
+  plan().goalKm = w.goalKm;
+  plan().planDate = dkey(p.date);
+  saveLast(cfg);
+  renderGoal();
+  renderSegments();
+  renderPlan();
+}
+function renderSpeeds() {
+  const box = $('speedRows');
+  box.innerHTML = '';
+  const S = cfg.speeds[mode()];
+  ZONES[mode()].forEach(([k, name]) => {
+    const row = document.createElement('label');
+    row.className = 'speed-row';
+    const n = document.createElement('span');
+    n.className = 'name';
+    n.textContent = name;
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.inputMode = 'decimal';
+    inp.autocomplete = 'off';
+    inp.value = fmtNum(S[k], S[k] % 1 ? 1 : 0);
+    inp.setAttribute('aria-label', `${name}, km/h`);
+    inp.addEventListener('focus', () => inp.select());
+    const pace = document.createElement('span');
+    pace.className = 'pace';
+    const pt = () => (mode() === 'run' ? `${fmtPace(S[k])}/km` : 'km/h');
+    pace.textContent = pt();
+    inp.addEventListener('input', () => {
+      const v = parseFloat(inp.value.replace(',', '.'));
+      if (!(v > 0 && v < 80)) return;
+      S[k] = v;
+      pace.textContent = pt();
+      saveLast(cfg);
+      clearTimeout(speedTimer);
+      speedTimer = setTimeout(() => {
+        // treino carregado do plano acompanha a nova velocidade
+        const p = currentPlanItem();
+        const cur = planList().find((x) => dkey(x.date) === plan().planDate);
+        if (cur) {
+          const w = buildWorkout(cur, mode(), S);
+          plan().segments = w.segments.map((x) => ({ ...x }));
+          plan().goalKm = w.goalKm;
+          renderGoal();
+          renderSegments();
+        }
+        if (p) {
+          const nw = buildWorkout(p, mode(), S);
+          $('planNote').textContent = planSummary(p, nw) + (p.note ? `. ${p.note}` : '');
+        }
+      }, 400);
+    });
+    row.append(n, inp, pace);
+    box.appendChild(row);
+  });
+}
+let speedTimer = 0;
+$('planPrev').addEventListener('click', () => {
+  planIdx[mode()] = Math.max(0, planIdx[mode()] - 1);
+  renderPlan();
+});
+$('planNext').addEventListener('click', () => {
+  planIdx[mode()] = Math.min(planList().length - 1, planIdx[mode()] + 1);
+  renderPlan();
+});
+$('planLoad').addEventListener('click', () => loadPlanItem(currentPlanItem()));
+$('speedsBtn').addEventListener('click', () => {
+  const open = $('speeds').hidden;
+  $('speeds').hidden = !open;
+  $('speedsBtn').setAttribute('aria-expanded', String(open));
+});
+
 function renderSetup() {
   renderWeek();
+  renderPlan();
   loadScene(pickScene());
   runner.setMode(mode());
   renderModeTabs();
@@ -344,6 +493,8 @@ $('addSeg').addEventListener('click', () => {
   const segs = plan().segments;
   const last = segs[segs.length - 1] || DEFAULTS[mode()].segments[0];
   segs.push({ min: last.min, kmh: last.kmh });
+  if (plan().planDate) plan().planDate = null;
+  renderPlan();
   renderSegments();
 });
 $('beep').checked = cfg.beep !== false;
@@ -389,12 +540,12 @@ $('start').addEventListener('click', async () => {
 
   workout = new Workout({ segments: p.segments, goalKm: p.goalKm, step: DEFAULTS[mode()].step });
   workout.on('warn', (next) => {
-    showToast(`${fmtNum(next.kmh)} km/h`, 'em 5 segundos', 5000);
+    showToast(`${fmtNum(next.kmh)} km/h`, next.label ? `em 5 s: ${next.label}` : 'em 5 segundos', 5000);
     beep(660, 0.1, 2);
   });
   workout.on('segment', () => {
     if (workout.inFreeRun) showToast('Ritmo livre', 'trechos concluídos', 2500);
-    else showToast(`${fmtNum(workout.speedKmh)} km/h`, `trecho ${workout.segIndex + 1}`, 2500);
+    else showToast(`${fmtNum(workout.speedKmh)} km/h`, workout.segment.label || `trecho ${workout.segIndex + 1}`, 2500);
     beep(990, 0.25);
   });
   workout.on('finish', () => finish(false));
@@ -701,7 +852,9 @@ function updateHud() {
   } else {
     const next = workout.nextSegment;
     const adj = workout.offset ? ` (programado ${fmtNum(workout.programmedKmh)})` : '';
-    line.append(bold(fmtTime(workout.segRemaining)), ` neste ritmo${adj}`);
+    const lb = workout.segment.label;
+    if (lb) line.append(`${lb}: `);
+    line.append(bold(fmtTime(workout.segRemaining)), lb ? adj : ` neste ritmo${adj}`);
     if (next) line.append(', depois ', bold(`${fmtNum(next.kmh)} km/h`));
   }
   const nx = nextLandmark(runnerDist);
