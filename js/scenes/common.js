@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.min.js';
+import { makeSkyDome, makeClouds } from '../look.js';
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -21,25 +22,12 @@ export function pointInPolygon(x, z, poly) {
   return inside;
 }
 
-// Cúpula do céu com degradê (não sofre neblina).
+// Céu estilizado: cúpula em degradê com halo do sol e nuvens (ver js/look.js).
 export function makeSky(top, bottom) {
-  const geo = new THREE.SphereGeometry(3000, 24, 12);
-  const colors = [];
-  const cTop = new THREE.Color(top), cBot = new THREE.Color(bottom), c = new THREE.Color();
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const h = Math.max(0, pos.getY(i) / 3000);
-    c.copy(cBot).lerp(cTop, Math.pow(h, 0.6));
-    colors.push(c.r, c.g, c.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const sky = new THREE.Mesh(
-    geo,
-    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })
-  );
-  sky.renderOrder = -1;
-  sky.userData.followCamera = true;
-  return sky;
+  const g = new THREE.Group();
+  g.add(makeSkyDome(top, bottom), makeClouds(bottom));
+  g.userData.followCamera = true;
+  return g;
 }
 
 // Ruído de valor 2D suave (0..1), determinístico.

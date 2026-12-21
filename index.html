@@ -18,6 +18,7 @@
 </head>
 <body>
   <canvas id="scene"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
 
   <!-- Ícones (um conjunto só, traço 1.75) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -34,6 +35,8 @@
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></symbol>
     <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 8.5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 10.5l5-3v9l-5-3"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-flower" viewBox="0 0 24 24"><circle cx="12" cy="6.6" r="3.4"/><circle cx="17.1" cy="10.3" r="3.4"/><circle cx="15.2" cy="16.4" r="3.4"/><circle cx="8.8" cy="16.4" r="3.4"/><circle cx="6.9" cy="10.3" r="3.4"/><circle cx="12" cy="12" r="2" class="core"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
   </svg>
 
@@ -47,6 +50,15 @@
           <button role="tab" data-mode="bike" aria-selected="false">Bike</button>
         </div>
       </header>
+
+      <div id="levelBar" class="level">
+        <span id="lvlNum" class="lvl-badge">1</span>
+        <span class="lvl-mid">
+          <span class="lvl-row"><span id="lvlLabel" class="label">Nível 1</span><span id="lvlXp" class="lvl-xp"></span></span>
+          <span class="lvl-track"><i id="lvlFill"></i></span>
+        </span>
+        <span id="lvlStreak" class="lvl-streak"></span>
+      </div>
 
       <button id="weekCard" class="week">
         <span class="week-num"><span id="weekKm">0</span><small>km</small></span>
@@ -158,6 +170,9 @@
     </div>
 
     <div class="toast" id="toast" hidden role="status"></div>
+    <div id="hGame" class="game-pill" aria-live="off">
+      <svg class="flw"><use href="#i-flower"/></svg><b id="gCount">0</b><span id="gMult" class="mult" hidden></span>
+    </div>
 
     <div class="hud-bottom">
       <button id="cam" class="icon-btn" aria-label="Trocar câmera"><svg><use href="#i-cam"/></svg></button>
@@ -193,6 +208,12 @@
     <div class="card">
       <p class="label" id="sTitle">Treino concluído</p>
       <p class="sum-hero"><span id="sDist"></span><small>km</small></p>
+      <div id="sGame" class="sgame">
+        <div id="sStars" class="stars"></div>
+        <p class="sxp"><b id="sXp"></b><span id="sFlw"></span></p>
+        <span class="lvl-track big"><i id="sFill"></i></span>
+        <p id="sLvl" class="note"></p>
+      </div>
       <dl class="stats sum">
         <div><dt>tempo</dt><dd id="sTime"></dd></div>
         <div><dt id="sPaceLabel">ritmo médio</dt><dd id="sPace"></dd></div>

@@ -1,6 +1,7 @@
 import * as THREE from '../../vendor/three.min.js';
 import { facadeMat } from './facade.js';
 import { LoopRoute } from '../route.js';
+import { swayMaterial } from '../look.js';
 import { mulberry32, pointInPolygon, makeSky, noise2, lumpyGeometry } from './common.js';
 
 // Parque do Ibirapuera, estilizado: volta de 5 km ao redor do lago.
@@ -445,7 +446,7 @@ function addTrees(group, rand, trees) {
   trunkGeo.translate(0, 0.5, 0);
   const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: PALETTE.trunk }), n);
   // Copas: até 3 blocos irregulares por árvore, sombreamento facetado
-  const blobs = new THREE.InstancedMesh(lumpyGeometry(1, 0.16, 7), new THREE.MeshLambertMaterial({ flatShading: true }), n * 3);
+  const blobs = new THREE.InstancedMesh(lumpyGeometry(1, 0.16, 7), swayMaterial(new THREE.MeshLambertMaterial({ flatShading: true }), 0.025), n * 3);
   // Chorão: cone pendente
   const willowGeo = new THREE.ConeGeometry(1, 1, 9, 1, true);
   willowGeo.rotateX(Math.PI);

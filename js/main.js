@@ -1,5 +1,7 @@
 import * as THREE from '../vendor/three.min.js';
+import { installLook, setupShadows, followShadow, makePetals, updatePetals, TIME } from './look.js';
 import { SCENES } from './scenes/index.js';
+import { Game, settle, loadGame, levelOf, dayStreak } from './game.js';
 import { Runner } from './runner.js';
 import { Workout, DEFAULTS, loadLast, saveLast, totalMinutes, totalKm, fmtTime, fmtPace, fmtNum } from './workout.js';
 import { keepAwake } from './wakelock.js';
@@ -21,6 +23,11 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+installLook();
+renderer.toneMapping = THREE.CustomToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3500);
@@ -41,6 +48,12 @@ resize();
 
 const runner = new Runner();
 scene.add(runner.root);
+runner.root.traverse((o) => {
+  if (o.isMesh && !o.material.transparent) o.castShadow = true;
+});
+const game = new Game(scene);
+const petals = makePetals();
+scene.add(petals);
 
 // ---------- Estado ----------
 const cfg = loadLast();
@@ -67,7 +80,8 @@ const plan = () => cfg[cfg.mode];
 // ---------- Cenários ----------
 let world = null;
 let worldObjs = [];
-let sky = null;
+let followers = [];
+let sunLight = null;
 let current = null;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
@@ -92,8 +106,14 @@ function loadScene(sc) {
   const before = new Set(scene.children);
   world = sc.build(scene);
   worldObjs = scene.children.filter((c) => !before.has(c));
-  sky = null;
-  scene.traverse((o) => { if (o.userData?.followCamera) sky = o; });
+  followers = [];
+  scene.traverse((o) => {
+    if (o.userData?.followCamera) followers.push(o);
+  });
+  sunLight = setupShadows(renderer, scene, scene);
+  runner.root.traverse((o) => {
+    if (o.isMesh) o.receiveShadow = false;
+  });
   current = sc;
   prepMinimap();
   camPos.set(0, 0, 0);
@@ -457,6 +477,7 @@ $('speedsBtn').addEventListener('click', () => {
 });
 
 function renderSetup() {
+  renderLevel();
   renderWeek();
   renderPlan();
   loadScene(pickScene());
@@ -552,6 +573,8 @@ $('start').addEventListener('click', async () => {
 
   runnerDist = 0;
   camView = 0;
+  game.reset(world.route, p.goalKm * 1000);
+  gameShown = -1;
   $('setup').hidden = true;
   $('hud').hidden = false;
   $('hGoal').textContent = `de ${fmtKm(p.goalKm)} km`;
@@ -619,6 +642,7 @@ $('again').addEventListener('click', () => {
   setPaused(false);
   state = 'setup';
   runnerDist = 0;
+  game.hide();
   renderSetup();
 });
 
@@ -634,6 +658,7 @@ function finish(early) {
   $('sPace').textContent = mode() === 'run' ? fmtPace(avg) : `${fmtNum(avg)} km/h`;
   $('sLapsLabel').textContent = current.short || 'voltas';
   $('sLaps').textContent = lapText(workout.distance / 1000);
+  let prCount = 0;
   const pr = $('sPR');
   pr.hidden = true;
   pr.innerHTML = '';
@@ -655,6 +680,7 @@ function finish(early) {
       early: !!early,
       efforts,
     });
+    prCount = res.prs.length;
     const lines = res.prs.map((p) =>
       p.kind === 'longest'
         ? [`Maior distância`, `${fmtNum(p.km, 2)} km`, `antes ${fmtNum(p.old, 2)} km`]
@@ -680,7 +706,92 @@ function finish(early) {
       pr.hidden = false;
     }
   }
+  game.active = false;
+  $('sGame').hidden = workout.distance < 200;
+  if (workout.distance >= 200) {
+    const goalDone = !early || workout.distance >= workout.goal - 5;
+    const planDone = plan().planDate === dkey(new Date()) && goalDone;
+    renderGameSummary(settle({ km: workout.distance / 1000, flowers: game.flowers, total: game.total, goalDone, planDone, prs: prCount }));
+  }
   $('summary').hidden = false;
+}
+
+// ---------- Jogo ----------
+let gameShown = -1, hudGameOn = true;
+function handleGame(ev) {
+  for (const e of ev) {
+    if (e.type === 'flower') beep(e.big ? 1568 : 1760, e.big ? 0.12 : 0.04);
+    else if (e.type === 'combo') {
+      beep(1320, 0.06, 2);
+      const m = $('gMult');
+      m.classList.remove('pop');
+      void m.offsetWidth;
+      m.classList.add('pop');
+    } else if (e.type === 'km') {
+      showToast(`Km ${e.km}`, 'portal cruzado', 2200);
+      beep(1175, 0.1, 3);
+    }
+  }
+  renderGamePill(true);
+}
+function renderGamePill(bump) {
+  if (gameShown === game.flowers && !bump) return;
+  gameShown = game.flowers;
+  $('gCount').textContent = game.flowers;
+  const m = $('gMult');
+  m.hidden = game.mult < 2;
+  m.textContent = `x${game.mult}`;
+  if (bump) {
+    const pill = $('hGame');
+    pill.classList.remove('bump');
+    void pill.offsetWidth;
+    pill.classList.add('bump');
+  }
+}
+function renderLevel() {
+  const g = loadGame();
+  const L = levelOf(g.xp);
+  $('lvlNum').textContent = L.level;
+  $('lvlLabel').textContent = `Nível ${L.level}`;
+  $('lvlXp').textContent = `${L.into} de ${L.need} XP`;
+  $('lvlFill').style.width = `${Math.max(2, L.pct * 100)}%`;
+  const st = dayStreak(g);
+  const el = $('lvlStreak');
+  el.innerHTML = '';
+  if (st > 0) {
+    const b = document.createElement('b');
+    b.textContent = st;
+    el.append(b, st === 1 ? 'dia' : 'dias seguidos');
+  } else if (g.flowers) {
+    const b = document.createElement('b');
+    b.textContent = g.flowers;
+    el.append(b, 'flores');
+  }
+}
+function renderGameSummary(r) {
+  const box = $('sStars');
+  box.innerHTML = '';
+  for (const st of r.stars) {
+    const d = document.createElement('div');
+    d.className = 'star' + (st.on ? ' on' : '');
+    d.innerHTML = '<svg><use href="#i-star"/></svg>';
+    d.append(st.label);
+    box.append(d);
+  }
+  $('sXp').textContent = `+${r.xp} XP`;
+  $('sFlw').textContent = `${game.flowers} de ${game.total} flores`;
+  const fill = $('sFill');
+  fill.style.transition = 'none';
+  fill.style.width = `${(r.up ? 0 : r.before.pct) * 100}%`;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      fill.style.transition = '';
+      fill.style.width = `${Math.max(2, r.after.pct * 100)}%`;
+    })
+  );
+  $('sLvl').textContent = r.up
+    ? `Subiu para o nível ${r.after.level}.`
+    : `Nível ${r.after.level}, faltam ${r.after.need - r.after.into} XP para o próximo.`;
 }
 
 // ---------- Tela de histórico ----------
@@ -954,8 +1065,23 @@ function frame(now) {
   camLook.lerp(look, k);
   camera.position.copy(camPos);
   camera.lookAt(camLook);
-  if (sky) sky.position.copy(camera.position);
+  for (const f of followers) {
+    f.position.copy(camera.position);
+    if (f.children[1]) f.children[1].rotation.y = now / 400000;
+  }
+  followShadow(sunLight, pos);
+  TIME.value = now / 1000;
+  updatePetals(petals, camera.position, now / 1000, rawDt);
 
+  if (state !== 'setup') {
+    const onPace = !workout || workout.offset >= 0;
+    const ev = game.update(now / 1000, rawDt, runnerDist, onPace);
+    if (ev.length) handleGame(ev);
+    if (hudGameOn !== onPace) {
+      hudGameOn = onPace;
+      $('hGame').classList.toggle('off', !onPace);
+    }
+  }
   world.update(now / 1000, runnerDist);
   renderer.render(scene, camera);
 

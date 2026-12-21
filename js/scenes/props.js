@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.min.js';
+import { swayMaterial } from '../look.js';
 import { geo, lambert, palmParts } from './corridor.js';
 import { lumpyGeometry } from './common.js';
 import { facadeMat } from './facade.js';
@@ -35,7 +36,7 @@ export function trees({ every = 10, offset = [6, 30], prob = 0.75, colors, size 
     every, offset, prob, skip, sides, salt,
     parts: [
       { geo: geo.cyl(5), mat: lambert('#5b4636'), cap },
-      { geo: lumpyGeometry(0.5, 0.16, 3), mat: lambert('#ffffff', { flatShading: true }), cap: cap * 2 },
+      { geo: lumpyGeometry(0.5, 0.16, 3), mat: swayMaterial(lambert('#ffffff', { flatShading: true }), 0.035), cap: cap * 2 },
     ],
     place(r, add) {
       const t = trunk[0] + r() * (trunk[1] - trunk[0]);
@@ -136,7 +137,7 @@ export function forest({ every = 6, offset = [5, 40], prob = 0.95, salt = 8, sid
     every, offset, prob, salt, sides,
     parts: [
       { geo: geo.cyl(5), mat: lambert('#4a3b2e'), cap },
-      { geo: lumpyGeometry(0.5, 0.2, 11), mat: lambert('#ffffff', { flatShading: true }), cap: cap * 2 },
+      { geo: lumpyGeometry(0.5, 0.2, 11), mat: swayMaterial(lambert('#ffffff', { flatShading: true }), 0.03), cap: cap * 2 },
       { geo: new THREE.ConeGeometry(0.5, 0.4, 7, 1, true).rotateX(Math.PI).translate(0, 0.2, 0), mat: lambert('#3f6a30', { flatShading: true, side: THREE.DoubleSide }), cap },
     ],
     place(r, add, { lat }) {

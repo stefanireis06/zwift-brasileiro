@@ -336,3 +336,53 @@ svg { stroke: currentColor; stroke-width: 1.75; fill: none; stroke-linecap: roun
 .speed-row input:focus { border-color: var(--ipe); }
 .speed-row .pace { font: 400 var(--t-12)/1 var(--mono); color: var(--ink-3); text-align: center; font-variant-numeric: tabular-nums; }
 .seg-label { grid-column: 2 / 5; margin: -4px 0 8px; font-size: var(--t-12); color: var(--ink-3); }
+
+/* Vinheta suave sobre o 3D: puxa o olho para o centro da cena */
+.vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 58%, transparent 55%, rgba(12, 18, 30, 0.28) 100%); }
+
+/* ---------- Jogo: nível, flores, estrelas ---------- */
+.level { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; margin-top: 16px; }
+.lvl-badge {
+  width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-16);
+  background: var(--ipe); color: var(--ipe-ink); font-size: var(--t-20); font-weight: 700; font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 -3px 0 rgba(42, 32, 5, 0.25);
+}
+.lvl-mid { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lvl-row { display: flex; justify-content: space-between; gap: 8px; }
+.lvl-xp { font: 400 var(--t-12)/1 var(--mono); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.lvl-track { display: block; height: 8px; border-radius: var(--pill); background: var(--surface-3); overflow: hidden; }
+.lvl-track i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--ipe); transition: width 0.9s var(--ease); }
+.lvl-track.big { height: 12px; margin-top: 12px; }
+.lvl-streak { font: 500 var(--t-12)/1.2 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); text-align: right; }
+.lvl-streak b { display: block; font: 500 var(--t-20)/1 var(--sans); letter-spacing: -0.02em; color: var(--ink); }
+
+.game-pill {
+  position: absolute; left: 50%; bottom: calc(var(--safe-b) + 112px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px; border-radius: var(--pill);
+  background: var(--surface); border: 1px solid var(--line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  font-size: var(--t-20); font-variant-numeric: tabular-nums;
+}
+.game-pill .flw { width: 24px; height: 24px; color: var(--ipe); }
+.game-pill .flw .core { fill: currentColor; }
+.game-pill b { font-weight: 600; min-width: 2ch; }
+.game-pill.bump b { animation: bump 0.3s var(--ease); }
+.game-pill.off { opacity: 0.55; }
+.game-pill.off .flw { color: var(--ink-3); }
+.mult { padding: 4px 8px; border-radius: var(--pill); background: var(--ipe); color: var(--ipe-ink); font: 600 var(--t-14)/1 var(--mono); }
+.mult.pop { animation: bump 0.4s var(--ease); }
+@keyframes bump { 40% { transform: scale(1.35); } }
+
+.sgame { margin: 0 0 24px; padding: 16px; border-radius: var(--r-24); background: var(--surface-2); }
+.stars { display: flex; gap: 8px; }
+.star { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: 1; text-align: center; font-size: var(--t-12); color: var(--ink-3); line-height: 1.3; }
+.star svg { width: 40px; height: 40px; color: var(--ink-3); stroke-width: 1.5; }
+.star.on svg { color: var(--ipe); fill: var(--ipe); animation: star-in 0.5s var(--ease) both; }
+.star.on { color: var(--ink-2); }
+.star.on:nth-child(2) svg { animation-delay: 0.15s; }
+.star.on:nth-child(3) svg { animation-delay: 0.3s; }
+@keyframes star-in { from { transform: scale(0.2) rotate(-40deg); opacity: 0; } 70% { transform: scale(1.2); } }
+.sxp { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 0 0; }
+.sxp b { font-size: var(--t-20); font-weight: 600; color: var(--ipe); font-variant-numeric: tabular-nums; }
+.sxp span { font-size: var(--t-14); color: var(--ink-2); }
+.sgame .note { margin-top: 8px; }
+.modal .card { max-height: calc(100dvh - 48px); overflow-y: auto; }
