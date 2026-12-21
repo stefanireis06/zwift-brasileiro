@@ -2,7 +2,7 @@ import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
 import { facadeMat } from './facade.js';
 import { buildings, trees, lamps, people, placeAt, box, M } from './props.js';
-import { mat, bx, windowRow, balustrade } from './arch.js';
+import { mat, bx, windowRow, balustrade, column, pediment, hipRoof, gableRoof, tileMat } from './arch.js';
 
 // Centro de São Paulo pela rota da Stefani no Strava ("Vale do Anhangabaú via Avenida São João"):
 // Viaduto do Chá, Sé, Pátio do Colégio, Farol Santander, São Bento, Luz, Pinacoteca, Arouche,
@@ -69,6 +69,8 @@ function spec() {
     ],
     landmarks: [
       { name: 'Viaduto do Chá', s: 85, build: (ctx, s) => viaduto(ctx, s) },
+      { name: 'Praça do Patriarca', s: 168, build: (ctx, s) => placeAt(ctx, patriarca(), s, 34) },
+      { name: 'Faculdade de Direito', s: 491, build: (ctx, s) => placeAt(ctx, direito(), s, -110) },
       { name: 'Catedral da Sé', s: 860, build: (ctx, s) => placeAt(ctx, catedral(), s, -62) },
       { name: 'Pátio do Colégio', s: 1370, build: (ctx, s) => placeAt(ctx, patio(), s, -40) },
       { name: 'Farol Santander', s: 1740, build: (ctx, s) => placeAt(ctx, farol(), s, 52) },
@@ -79,6 +81,7 @@ function spec() {
       { name: 'Largo do Arouche', s: 4970, build: (ctx, s) => arouche(ctx, s, -30) },
       { name: 'Praça da República', s: 5300, build: (ctx, s) => praca(ctx, s, -80) },
       { name: 'Edifício Itália', s: 5370, build: (ctx, s) => placeAt(ctx, italia(), s, -170) },
+      { name: 'Bar Brahma', s: 5470, build: (ctx, s) => placeAt(ctx, barBrahma(), s, -38) },
       { name: 'Copan', s: 5500, build: (ctx, s) => placeAt(ctx, copan(), s, -210) },
       { name: 'Galeria do Rock', s: 5590, build: (ctx, s) => placeAt(ctx, galeria(), s, -42) },
       { name: 'Theatro Municipal', s: 5990, build: (ctx, s) => placeAt(ctx, theatro(), s, -50) },
@@ -92,7 +95,7 @@ const overVale = (s) => s > V0 - 2 && s < V1 + 2;
 
 // Áreas abertas sem prédios repetidos (praças e marcos grandes)
 function clear(s, side) {
-  const zones = [[V0 - 4, V1 + 4, 0], [0, V0, -1], [V1, 190, -1], [6080, 6140, 0], [780, 950, -1], [1310, 1440, -1], [1680, 1950, 1], [1950, 2080, -1],
+  const zones = [[V0 - 4, V1 + 4, 0], [0, V0, -1], [V1, 190, -1], [V1, 200, 1], [440, 540, -1], [6080, 6140, 0], [780, 950, -1], [1310, 1440, -1], [1680, 1950, 1], [1950, 2080, -1],
     [3080, 3250, -1], [3260, 3390, -1], [4920, 5030, -1], [5220, 5640, -1], [5930, 6060, -1]];
   return zones.some(([a, b, sd]) => s > a && s < b && (sd === 0 || sd === side));
 }
@@ -105,6 +108,14 @@ function catedral() {
   const green = lambert('#5f8a7a');
   g.add(box(40, 30, 70, stone, 0, 0, 4));
   g.add(box(18, 34, 10, stone, 0, 0, -36));
+  // contrafortes com pináculos e janelas ogivais ao longo da nave
+  for (let z = -24; z <= 34; z += 9.6) for (const sx of [-1, 1]) {
+    g.add(box(2.4, 26, 3, plain, sx * 21.2, 0, z));
+    const pn = new THREE.Mesh(new THREE.ConeGeometry(1.1, 6, 4), green);
+    pn.position.set(sx * 21.2, 29, z);
+    g.add(pn);
+  }
+  for (const sx of [-1, 1]) windowRow(g, { fx: sx * 20, dir: sx, zs: [-19.2, -9.6, 0, 9.6, 19.2, 28.8], ys: [8], w: 2.6, h: 10, kind: 'arch', frame: '#b8b4a6', glass: '#3a4a6a' });
   for (const x of [-13, 13]) {
     g.add(box(11, 62, 11, stone, x, 0, -36));
     g.add(box(12.5, 1.5, 12.5, plain, x, 62, -36));
@@ -176,6 +187,13 @@ function farol() {
   for (const [w, y, h] of tiers) {
     g.add(box(w, h, w, m, 0, y));
     g.add(box(w + 1, 1.2, w + 1, trim, 0, y + h - 0.6));
+    // nervuras verticais art déco nas quatro faces e cunhais chanfrados
+    const n = Math.max(2, Math.round(w / 4.5));
+    for (let i = 0; i <= n; i++) {
+      const u = -w / 2 + (i / n) * w;
+      g.add(box(0.7, h - 1.2, 0.6, trim, u, y, w / 2 + 0.2), box(0.7, h - 1.2, 0.6, trim, u, y, -w / 2 - 0.2));
+      g.add(box(0.6, h - 1.2, 0.7, trim, w / 2 + 0.2, y, u), box(0.6, h - 1.2, 0.7, trim, -w / 2 - 0.2, y, u));
+    }
   }
   for (let i = 0; i < 8; i++) {
     const seg = new THREE.Mesh(geo.cyl(6), lambert(i % 2 ? '#f1eee6' : '#c8352c'));
@@ -328,6 +346,9 @@ function viaduto(ctx, s) {
   }
   g.add(pil, pilCap, post, arm, globe);
 
+  const si = santaIfigenia();
+  si.position.x = 112; // ao norte, no mesmo vale (distância real ~250 m, aqui encurtada)
+  g.add(si);
   placeAt(ctx, g, s, 0, 0);
   placeAt(ctx, shoppingLight(), V0 - 18, -34);
   placeAt(ctx, matarazzo(), V1 + 18, -32);
@@ -405,39 +426,94 @@ function matarazzo() {
 }
 
 function theatro() {
-  // Theatro Municipal: fachada ocre com janelas em arco, colunata, cúpulas verdes e torreões
+  // Theatro Municipal (1911, inspirado na Ópera de Paris): pedra creme, térreo rusticado com portas em
+  // arco, loggia de colunas pareadas com janelões em arco, ático com balaustrada e estátuas, pavilhões
+  // de canto com cúpulas verdes e a cúpula principal com lanterna. Fachada voltada para a rota (+x).
   const g = new THREE.Group();
-  const m = facadeMat('#d9c39b', { style: 'arch', cellW: 4.5, cellH: 7 });
-  const green = lambert('#6e9a7c');
-  const white = M.white();
-  g.add(box(50, 24, 64, m));
-  g.add(box(52, 2, 66, lambert('#c8b28a'), 0, 24));
-  g.add(box(32, 12, 34, m, 0, 26, 12));
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 5, 20), m);
-  drum.position.set(0, 40, 12);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(11, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), green);
-  dome.position.set(0, 42.5, 12);
-  dome.scale.y = 1.25;
-  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2, 6, 8), green);
-  lantern.position.set(0, 59, 12);
-  g.add(drum, dome, lantern);
-  for (const z of [-28, 28]) {
-    g.add(box(10, 30, 10, m, -22, 0, z));
-    const d = new THREE.Mesh(new THREE.SphereGeometry(5.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), green);
-    d.position.set(-22, 30, z);
-    d.scale.y = 1.5;
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.8, 5, 6), green);
-    tip.position.set(-22, 40, z);
-    g.add(d, tip);
+  const stone = mat('#d9c19a'), trim = mat('#ecdcbc'), green = mat('#6e9a7c'), greenD = mat('#55806a'), bronze = mat('#7a6a4a');
+  const W = 52, D = 46, FX = D / 2;
+  bx(g, D, 20, W, stone, 0, 0, 0);
+  // térreo rusticado e portas em arco
+  for (let y = 0.8; y < 6; y += 0.8) bx(g, 0.2, 0.1, W - 1, mat('#c8ad84'), FX + 0.05, y, 0);
+  const zs7 = [-18, -12, -6, 0, 6, 12, 18];
+  windowRow(g, { fx: FX, dir: 1, zs: zs7, ys: [0.4], w: 2.6, h: 3.6, kind: 'arch', frame: '#ecdcbc', glass: '#3a2e24', sill: false });
+  bx(g, 2, 0.6, W, trim, FX + 0.6, 6, 0);
+  // loggia: colunas pareadas e janelões em arco atrás
+  bx(g, 3.4, 0.5, W - 12, trim, FX + 1.6, 6.4, 0);
+  windowRow(g, { fx: FX, dir: 1, zs: zs7, ys: [7.4], w: 2.8, h: 5.2, kind: 'arch', frame: '#ecdcbc', glass: '#2c3a40', sill: false });
+  for (const z of [-21, -15, -9, -3, 3, 9, 15, 21]) for (const dz of [-0.7, 0.7]) column(g, FX + 2.6, 6.9, z + dz, 9.6, 0.42, '#efe2c6');
+  bx(g, 4, 1.2, W - 10, trim, FX + 1.2, 16.5, 0); // entablamento
+  // ático, balaustrada e estátuas
+  bx(g, D - 2, 3, W - 2, stone, 0, 17.7, 0);
+  bx(g, D + 1, 0.8, W + 1, trim, 0, 20.4, 0);
+  balustrade(g, { x: FX + 0.2, y: 21.2, len: W - 14, color: '#efe2c6' });
+  for (const z of [-15, -5, 5, 15]) {
+    const st = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 1.6, 3, 8), bronze);
+    st.position.set(FX + 0.2, 23.4, z);
+    g.add(st);
   }
-  for (let i = 0; i < 10; i++) {
-    const c = new THREE.Mesh(geo.cyl(10), white);
-    c.scale.set(1.3, 13, 1.3);
-    c.position.set(-26, 6, -18 + i * 4);
-    g.add(c);
+  // frontão central com grupo escultórico
+  pediment(g, { fx: FX + 1.2, y: 17.7, z: 0, w: 14, h: 3.4, depth: 1.4, color: '#efe2c6' });
+  const grp = new THREE.Mesh(new THREE.SphereGeometry(1.6, 10, 8), bronze);
+  grp.scale.set(0.8, 1, 2);
+  grp.position.set(FX + 0.6, 22.6, 0);
+  g.add(grp);
+  // pavilhões de canto com cúpulas
+  for (const z of [-W / 2 - 1, W / 2 + 1]) {
+    bx(g, 14, 27, 13, stone, FX - 5, 0, z);
+    windowRow(g, { fx: FX + 2, dir: 1, zs: [z], ys: [0.4, 7.4, 14.6], w: 2.4, h: 4, kind: 'arch', frame: '#ecdcbc', glass: '#2c3a40' });
+    bx(g, 15, 0.8, 14, trim, FX - 5, 27, z);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5, 2.6, 16), trim);
+    drum.position.set(FX - 5, 29.1, z);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(4.6, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), green);
+    dome.scale.y = 1.5;
+    dome.position.set(FX - 5, 30.4, z);
+    const lan = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 2.4, 8), greenD);
+    lan.position.set(FX - 5, 38.5, z);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2.4, 8), greenD);
+    tip.position.set(FX - 5, 40.9, z);
+    g.add(drum, dome, lan, tip);
   }
-  g.add(box(3, 6, 42, m, -26, 0, 0));
-  g.add(box(3, 2.4, 42, white, -26, 19, 0));
+  // corpo central alto, tambor com óculos e cúpula principal
+  bx(g, 30, 12, 32, stone, -4, 20, 0);
+  bx(g, 31, 0.8, 33, trim, -4, 32, 0);
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(11, 11.5, 6, 24), stone);
+  drum.position.set(-4, 35.8, 0);
+  g.add(drum);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const o = new THREE.Mesh(new THREE.CircleGeometry(1, 12), mat('#2c3a40'));
+    o.position.set(-4 + Math.cos(a) * 11.6, 35.8, Math.sin(a) * 11.6);
+    o.lookAt(-4 + Math.cos(a) * 30, 35.8, Math.sin(a) * 30);
+    g.add(o);
+  }
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(11, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), green);
+  dome.scale.y = 1.15;
+  dome.position.set(-4, 38.8, 0);
+  g.add(dome);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(11.05, 0.18, 4, 16, Math.PI / 2), greenD);
+    rib.scale.y = 1.15;
+    rib.position.set(-4, 38.8, 0);
+    rib.rotation.y = a;
+    g.add(rib);
+  }
+  const lan = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2, 4, 10), greenD);
+  lan.position.set(-4, 53.4, 0);
+  const lanTop = new THREE.Mesh(new THREE.ConeGeometry(1.8, 3, 10), green);
+  lanTop.position.set(-4, 56.9, 0);
+  g.add(lan, lanTop);
+  // escadaria e postes
+  for (let i = 0; i < 4; i++) bx(g, 2, 0.22 * (i + 1), 20, trim, FX + 8 - i * 1.2, 0, 0);
+  for (const z of [-12, 12]) {
+    bx(g, 0.3, 4.6, 0.3, mat('#2a332e'), FX + 9, 0, z);
+    const gl = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), mat('#fff6dc', { emissive: '#ffe6a8', emissiveIntensity: 0.5 }));
+    gl.position.set(FX + 9, 5, z);
+    g.add(gl);
+  }
+  // janelas laterais
+  for (const zf of [-W / 2, W / 2]) windowRow(g, { fx: zf, dir: Math.sign(zf), zs: [-14, -7, 0, 7, 14], ys: [0.4, 7.4], w: 2.4, h: 4, kind: 'arch', frame: '#ecdcbc', glass: '#2c3a40', axis: 'x' });
   return g;
 }
 
@@ -462,27 +538,36 @@ function italia() {
 }
 
 function copan() {
-  // Fachada em S com brises horizontais: várias lâminas onduladas empilhadas
+  // Copan (Niemeyer, 1966): fachada em S com brises horizontais brancos contínuos em todos os 38 andares,
+  // térreo de galeria comercial com vidro escuro e a cobertura com casas de máquinas.
   const g = new THREE.Group();
   const pts = [];
-  for (let i = 0; i <= 40; i++) {
-    const t = i / 40;
+  for (let i = 0; i <= 60; i++) {
+    const t = i / 60;
     pts.push(new THREE.Vector2(-60 + t * 120, Math.sin(t * Math.PI * 1.5) * 14));
   }
-  const shape = new THREE.Shape();
-  pts.forEach((p, i) => (i ? shape.lineTo(p.x, p.y) : shape.moveTo(p.x, p.y)));
-  for (let i = pts.length - 1; i >= 0; i--) shape.lineTo(pts[i].x, pts[i].y + 16);
-  const core = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 110, bevelEnabled: false }).rotateX(-Math.PI / 2), facadeMat('#8f9496', { style: 'band', cellW: 3, cellH: 3 }));
+  const band = (depth) => {
+    const sh = new THREE.Shape();
+    pts.forEach((p, i) => (i ? sh.lineTo(p.x, p.y - depth) : sh.moveTo(p.x, p.y - depth)));
+    for (let i = pts.length - 1; i >= 0; i--) sh.lineTo(pts[i].x, pts[i].y + 16);
+    return sh;
+  };
+  const H = 112;
+  const core = new THREE.Mesh(new THREE.ExtrudeGeometry(band(0), { depth: H - 8, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, 8, 0), mat('#46545a', { emissive: '#0d1a20', emissiveIntensity: 0.2 }));
   g.add(core);
-  const slab = new THREE.ExtrudeGeometry(shape, { depth: 0.9, bevelEnabled: false }).rotateX(-Math.PI / 2);
-  slab.scale(1.03, 1, 1.12);
-  const blades = new THREE.InstancedMesh(slab, M.white(), 36);
+  // galeria do térreo, recuada
+  g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(band(-2.5), { depth: 8, bevelEnabled: false }).rotateX(-Math.PI / 2), mat('#2f3a3e')));
+  // brises: uma lâmina branca a cada andar, saindo 1,1 m da fachada
+  const slab = new THREE.ExtrudeGeometry(band(1.1), { depth: 0.55, bevelEnabled: false }).rotateX(-Math.PI / 2);
+  const n = 38;
+  const blades = new THREE.InstancedMesh(slab, mat('#f2f0ea'), n);
   const m = new THREE.Matrix4();
-  for (let i = 0; i < 36; i++) {
-    m.makeTranslation(0, 3 + i * 3, 0);
-    blades.setMatrixAt(i, m);
-  }
+  for (let i = 0; i < n; i++) blades.setMatrixAt(i, m.makeTranslation(0, 9 + i * ((H - 10) / n), 0));
   g.add(blades);
+  // marquise ondulada sobre a galeria e cobertura
+  g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(band(3), { depth: 0.6, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, 8, 0), mat('#e8e6de')));
+  g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(band(0.4), { depth: 0.8, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, H, 0), mat('#e8e6de')));
+  for (const x of [-35, 0, 35]) g.add(box(12, 5, 8, mat('#dedad0'), x, H + 0.8, 8 + Math.sin(((x + 60) / 120) * Math.PI * 1.5) * 14));
   return g;
 }
 
@@ -539,25 +624,69 @@ function saoBento() {
 
 
 function luz() {
-  // Estação da Luz: tijolinho vermelho com torre do relógio inspirada no Big Ben
+  // Estação da Luz (1901): tijolo inglês vermelho com frisos de pedra clara, duas fileiras de janelas em
+  // arco, pavilhões nas pontas, torre do relógio com quatro mostradores e agulha, e a gare de ferro e
+  // vidro atrás. Fachada voltada para a rota (+x).
   const g = new THREE.Group();
-  const brick = facadeMat('#a65a3e', { style: 'arch', cellW: 4, cellH: 6 });
-  const trim = lambert('#e6dccb');
-  g.add(box(120, 14, 26, brick));
-  g.add(box(122, 1.2, 28, trim, 0, 14));
-  for (const x of [-60, 60]) g.add(box(14, 20, 28, brick, x, 0, 0));
-  g.add(box(10, 52, 10, brick, 0, 0, -8));
-  g.add(box(11, 1.4, 11, trim, 0, 52, -8));
-  for (const side of [-1, 1]) {
-    const clock = new THREE.Mesh(new THREE.CircleGeometry(3, 18), lambert('#f1eee6'));
-    clock.position.set(0, 46, -8 + side * 5.05);
-    clock.rotation.y = side > 0 ? 0 : Math.PI;
-    g.add(clock);
+  const brick = mat('#a4553a'), stoneW = mat('#efe6d4'), slate = mat('#4a5558'), iron = mat('#5f6a68');
+  const L = 124, D = 22, FX = D / 2;
+  bx(g, D, 15, L, brick, 0, 0, 0);
+  for (const y of [0, 7.2, 14.4]) bx(g, D + 0.4, 0.6, L + 0.4, stoneW, 0, y, 0);
+  const zs = [];
+  for (let z = -L / 2 + 14; z <= L / 2 - 14; z += 4.4) if (Math.abs(z) > 7) zs.push(z);
+  windowRow(g, { fx: FX, dir: 1, zs, ys: [1, 8.2], w: 2, h: 3.6, kind: 'arch', frame: '#efe6d4', glass: '#2c3a40' });
+  // pavilhões das pontas com telhado de ardósia
+  for (const z of [-L / 2 + 6, L / 2 - 6]) {
+    bx(g, D + 3, 19, 14, brick, 0, 0, z);
+    for (const y of [0, 7.2, 14.4, 18.6]) bx(g, D + 3.4, 0.6, 14.4, stoneW, 0, y, z);
+    windowRow(g, { fx: FX + 1.5, dir: 1, zs: [z - 3, z + 3], ys: [1, 8.2, 14.8], w: 2, h: 3.2, kind: 'arch', frame: '#efe6d4', glass: '#2c3a40' });
+    hipRoof(g, D + 3, 14, 5, slate, 0, 19.2, z);
   }
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(7.5, 12, 4), lambert('#4f5a5a'));
-  roof.position.set(0, 59.4, -8);
-  roof.rotation.y = Math.PI / 4;
-  g.add(roof);
+  hipRoof(g, D, L - 24, 4, slate, 0, 15, 0);
+  // torre do relógio
+  const TX = 2, TW = 10;
+  bx(g, TW, 50, TW, brick, TX, 0, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, 1, 50, 1, stoneW, TX + sx * (TW / 2 - 0.3), 0, sz * (TW / 2 - 0.3));
+  for (const y of [15, 28, 38]) bx(g, TW + 0.8, 0.7, TW + 0.8, stoneW, TX, y, 0);
+  windowRow(g, { fx: TX + TW / 2, dir: 1, zs: [0], ys: [17, 23], w: 1.6, h: 3.6, kind: 'arch', frame: '#efe6d4', glass: '#2c3a40' });
+  // mostradores nos quatro lados
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const face = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.3, 24).rotateX(Math.PI / 2), stoneW);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(2.8, 24), mat('#f8f4e8', { emissive: '#8a8270', emissiveIntensity: 0.2 }));
+    disc.position.z = 0.17;
+    const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 0.05), mat('#1d1d1d'));
+    h1.position.set(0, 0.9, 0.22);
+    const h2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.2, 0.05), mat('#1d1d1d'));
+    h2.position.set(0.7, 0, 0.22);
+    face.add(ring, disc, h1, h2);
+    face.position.set(TX + Math.sin(a) * (TW / 2 + 0.1), 33, Math.cos(a) * (TW / 2 + 0.1));
+    face.rotation.y = a;
+    g.add(face);
+  }
+  // sineira, cornija, pináculos e agulha
+  bx(g, TW + 1.2, 1, TW + 1.2, stoneW, TX, 49.5, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.ConeGeometry(0.6, 3.6, 4), slate);
+    p.position.set(TX + sx * (TW / 2), 52.3, sz * (TW / 2));
+    g.add(p);
+  }
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(6.6, 14, 4).rotateY(Math.PI / 4), slate);
+  spire.position.set(TX, 57.5, 0);
+  g.add(spire);
+  bx(g, 0.2, 3, 0.2, iron, TX, 64.5, 0);
+  // gare de ferro e vidro atrás
+  const shed = new THREE.Mesh(new THREE.CylinderGeometry(17, 17, L - 10, 24, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2), mat('#9fb0b4', { side: THREE.DoubleSide, emissive: '#1a2a2e', emissiveIntensity: 0.2 }));
+  shed.position.set(-FX - 18, 6, 0);
+  shed.scale.set(1, 0.7, 1);
+  g.add(shed);
+  for (let i = 0; i < 12; i++) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(17, 0.35, 4, 18, Math.PI), iron);
+    rib.scale.y = 0.7;
+    rib.position.set(-FX - 18, 6, -L / 2 + 6 + i * ((L - 12) / 11));
+    g.add(rib);
+  }
   return g;
 }
 
@@ -589,15 +718,187 @@ function arouche(ctx, s, lat) {
 }
 
 function galeria() {
-  // Galeria do Rock: prédio de fachada curva em ondas, com lojas e o letreiro na entrada
+  // Galeria do Rock (Grandes Galerias, 1962): fachada côncava em curva para a Av. São João, com brises
+  // horizontais ondulados em cada andar, térreo aberto de lojas e o letreiro. Frente para a rota (+x).
   const g = new THREE.Group();
-  const shape = new THREE.Shape();
-  shape.moveTo(-26, 0);
-  for (let i = 0; i <= 20; i++) shape.lineTo(-26 + i * 2.6, -4 - Math.sin(i * 0.6) * 3);
-  shape.lineTo(26, 18);
-  shape.lineTo(-26, 18);
-  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 42, bevelEnabled: false, curveSegments: 4 }).rotateX(-Math.PI / 2), facadeMat('#cfc7b4', { style: 'band', cellW: 3, cellH: 3 }));
-  g.add(body);
-  g.add(box(16, 2, 0.4, lambert('#1d1d1d', { emissive: '#c8352c', emissiveIntensity: 0.5 }), 0, 4.5, -8));
+  const front = (u) => 6 - (u * u) / 90 + Math.sin(u * 0.45) * 0.8; // curva côncava com ondulação
+  const shapeOf = (out) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(-24, -16);
+    sh.lineTo(24, -16);
+    for (let i = 0; i <= 32; i++) {
+      const u = 24 - i * 1.5;
+      sh.lineTo(u, front(u) + out);
+    }
+    sh.closePath();
+    return sh;
+  };
+  // mapeia (u ao longo da rota, v para a rua) e extruda para cima
+  const mk = (sh, h, y) => new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(0, y, 0);
+  const H = 26;
+  g.add(new THREE.Mesh(mk(shapeOf(0), H - 5, 5), mat('#5a6a70', { emissive: '#0d1a20', emissiveIntensity: 0.2 })));
+  g.add(new THREE.Mesh(mk(shapeOf(-2), 5, 0), mat('#2c3236')));
+  const fin = mk(shapeOf(1.3), 0.45, 0);
+  const fins = new THREE.InstancedMesh(fin, mat('#ece8de'), 7);
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < 7; i++) fins.setMatrixAt(i, m.makeTranslation(0, 5 + i * 3.1, 0));
+  g.add(fins);
+  g.add(new THREE.Mesh(mk(shapeOf(0.3), 1.2, H), mat('#ece8de')));
+  // letreiro aceso
+  const cv = document.createElement('canvas');
+  cv.width = 512;
+  cv.height = 96;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#141414';
+  x.fillRect(0, 0, 512, 96);
+  x.fillStyle = '#ff4a3a';
+  x.font = 'bold 58px Geist, sans-serif';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText('GALERIA DO ROCK', 256, 50);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6), new THREE.MeshBasicMaterial({ map: tex }));
+  sign.position.set(front(0) + 2.2, 4.1, 0);
+  sign.rotation.y = Math.PI / 2;
+  g.add(sign);
+  // marquise das lojas
+  g.add(box(2.4, 0.4, 30, mat('#3a3f42'), front(0) + 1, 3.6, 0));
+  return g;
+}
+
+function barBrahma() {
+  // Bar Brahma (1948), na esquina da Ipiranga com a São João: sobrado creme de esquina chanfrada,
+  // toldos vermelhos, letreiro e mesas na calçada. Posição aproximada pela esquina real.
+  const g = new THREE.Group();
+  const cream = mat('#eadfc6'), red = mat('#b8322a');
+  bx(g, 18, 9, 22, cream, 0, 0, 0);
+  bx(g, 18.6, 0.6, 22.6, mat('#d9cba8'), 0, 9, 0);
+  windowRow(g, { fx: 9, dir: 1, zs: [-7, -3.5, 0, 3.5, 7], ys: [5.2], w: 1.6, h: 2.4, frame: '#f6eedc', glass: '#3a3028' });
+  windowRow(g, { fx: 9, dir: 1, zs: [-7, -2.4, 2.4, 7], ys: [0.4], w: 3, h: 3, frame: '#5a2a20', glass: '#4a3a2a', sill: false });
+  for (const z of [-7, -2.4, 2.4, 7]) {
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 3.4), red);
+    aw.position.set(9.9, 3.7, z);
+    aw.rotation.z = -0.35;
+    g.add(aw);
+  }
+  const cv = document.createElement('canvas');
+  cv.width = 512;
+  cv.height = 96;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#b8322a';
+  c.fillRect(0, 0, 512, 96);
+  c.fillStyle = '#fff4dc';
+  c.font = 'bold 60px Geist, sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText('BAR BRAHMA', 256, 50);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.7), new THREE.MeshBasicMaterial({ map: tex }));
+  sign.position.set(9.06, 4.6, 0);
+  sign.rotation.y = Math.PI / 2;
+  g.add(sign);
+  for (let i = 0; i < 6; i++) {
+    const z = -8 + i * 3.2;
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.08, 10), mat('#f2f0ea'));
+    t.position.set(11.6, 0.75, z);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.75, 6).translate(0, 0.375, 0), mat('#3a3a3a'));
+    leg.position.set(11.6, 0, z);
+    g.add(t, leg);
+  }
+  return g;
+}
+
+function direito() {
+  // Faculdade de Direito do Largo São Francisco (aproximada, uns 140 m da rota): fachada neocolonial
+  // clara com torre e as igrejas de São Francisco ao lado.
+  const g = new THREE.Group();
+  const white = mat('#ece6d6'), stone = mat('#cdbf9f');
+  bx(g, 20, 14, 50, white, 0, 0, 0);
+  windowRow(g, { fx: 10, dir: 1, zs: [-18, -12, -6, 6, 12, 18], ys: [1, 7.6], w: 1.8, h: 3.4, kind: 'arch', frame: '#cdbf9f', glass: '#2c3a40' });
+  bx(g, 2, 14, 10, stone, 10, 0, 0);
+  bx(g, 10, 30, 10, white, 0, 0, 0);
+  bx(g, 11, 0.8, 11, stone, 0, 30, 0);
+  const top = new THREE.Mesh(new THREE.ConeGeometry(6.4, 6, 4).rotateY(Math.PI / 4), tileMat('#b9573c'));
+  top.position.set(0, 33.8, 0);
+  g.add(top);
+  gableRoof(g, 20, 50, 4, tileMat('#b9573c'), 0, 14, 0);
+  // igrejas de São Francisco, brancas com frontão
+  bx(g, 14, 13, 24, white, 0, 0, -40);
+  pediment(g, { fx: 7.2, y: 13, z: -40, w: 14, h: 4, depth: 1, color: '#ece6d6' });
+  bx(g, 5, 22, 5, white, 2, 0, -50);
+  return g;
+}
+
+function santaIfigenia() {
+  // Viaduto Santa Ifigênia (1913): ferro art nouveau belga, arcos treliçados sob o tabuleiro de pedestres,
+  // guarda-corpo de ferro e postes. Atravessa o mesmo vale, ao norte do Viaduto do Chá (distância encurtada).
+  const g = new THREE.Group();
+  const iron = mat('#6f6a5a'), ironL = mat('#8a8470');
+  const HL = 53, FLOOR = -16;
+  bx(g, 12, 0.6, HL * 2, mat('#bdb5a5'), 0, -0.6, 0);
+  for (const sx of [-1, 1]) {
+    bx(g, 0.3, 0.9, HL * 2, ironL, sx * 6, -1.4, 0);
+    // guarda-corpo com montantes
+    bx(g, 0.12, 0.1, HL * 2, iron, sx * 5.8, 1.1, 0);
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 1.1, 0.06), iron, 120);
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < 120; i++) posts.setMatrixAt(i, m.makeTranslation(sx * 5.8, 0.55, -HL + (i + 0.5) * (HL * 2 / 120)));
+    g.add(posts);
+  }
+  // três arcos treliçados em cada lado
+  const spans = 3, sp = (HL * 2) / spans;
+  for (const sx of [-4.6, 4.6]) for (let k = 0; k < spans; k++) {
+    const z0 = -HL + sp * k;
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(sp / 2, 0.45, 6, 24, Math.PI), iron);
+    arc.rotation.y = Math.PI / 2;
+    arc.scale.set(1, 0.42, 1);
+    arc.position.set(sx, -9, z0 + sp / 2);
+    g.add(arc);
+    // montantes entre o arco e o tabuleiro
+    for (let i = 1; i < 12; i++) {
+      const u = -sp / 2 + (i / 12) * sp;
+      const yA = -9 + 0.42 * Math.sqrt(Math.max(0, (sp / 2) ** 2 - u * u));
+      bx(g, 0.18, -1.0 - yA, 0.18, ironL, sx, yA, z0 + sp / 2 + u);
+    }
+  }
+  // pilares de ferro
+  for (let k = 1; k < spans; k++) for (const sx of [-4.6, 4.6]) bx(g, 1.1, -9 - FLOOR, 1.1, iron, sx, FLOOR, -HL + sp * k);
+  // postes art nouveau
+  for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) {
+    bx(g, 0.14, 4.4, 0.14, iron, sx * 5.8, 1.1, -HL + 8 + i * 18);
+    const gl = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), mat('#fff6dc', { emissive: '#ffe6a8', emissiveIntensity: 0.5 }));
+    gl.position.set(sx * 5.8, 5.7, -HL + 8 + i * 18);
+    g.add(gl);
+  }
+  return g;
+}
+
+function patriarca() {
+  // Praça do Patriarca: cobertura de chapa de aço branca de Paulo Mendes da Rocha pendurada num pórtico,
+  // piso de pedra e a Igreja de Santo Antônio ao fundo. Cabeceira leste do Viaduto do Chá, lado norte.
+  const g = new THREE.Group();
+  bx(g, 36, 0.12, 40, mat('#cfc8ba'), 0, 0, 0);
+  const steel = mat('#f2f2ee'), dark = mat('#5a5f62');
+  // pórtico: dois pilares e a viga
+  for (const z of [-11, 11]) bx(g, 1.2, 12, 1.2, dark, -4, 0, z);
+  bx(g, 1.4, 1.6, 24, dark, -4, 12, 0);
+  // cobertura curva (chapa) pendurada na viga
+  const canopy = new THREE.Mesh(new THREE.CylinderGeometry(30, 30, 20, 24, 1, true, -0.28, 0.56), steel);
+  canopy.material = steel.clone();
+  canopy.material.side = THREE.DoubleSide;
+  canopy.rotation.x = Math.PI / 2;
+  canopy.rotation.z = Math.PI / 2;
+  canopy.position.set(-4, 40.5, 0);
+  g.add(canopy);
+  for (const dx of [-6, 6]) for (const z of [-8, 8]) bx(g, 0.08, 2.6, 0.08, dark, -4 + dx, 9.8, z);
+  // Igreja de Santo Antônio, pequena e branca, ao fundo
+  bx(g, 12, 11, 16, mat('#f1ece0'), 14, 0, -6);
+  pediment(g, { fx: 8, y: 11, z: -6, w: 12, h: 3.4, depth: 1, color: '#f1ece0', dir: -1 });
+  bx(g, 4.5, 19, 4.5, mat('#f1ece0'), 12, 0, 6);
+  const t = new THREE.Mesh(new THREE.ConeGeometry(3.4, 4, 4).rotateY(Math.PI / 4), mat('#6e8a8a'));
+  t.position.set(12, 21, 6);
+  g.add(t);
   return g;
 }

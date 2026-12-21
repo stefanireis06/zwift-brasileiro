@@ -99,39 +99,83 @@ function spec() {
   };
 }
 
-// Forte em estrela baixa: muralha poligonal clara com ameias simples
+// Forte de Santo Antônio da Barra: muralha clara em estrela com baluartes em ponta, cordão de pedra,
+// guaritas cilíndricas com cúpula nas pontas e rampa de entrada
 function fort(r, h, color) {
   const g = new THREE.Group();
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, h, 8, 1), lambert(color));
-  wall.position.y = h / 2;
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r * 0.96, 0.4, 8, 1), lambert('#d9cdb0'));
-  top.position.y = h + 0.2;
-  g.add(wall, top);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    const b = box(2.4, 1.6, 2.4, lambert(color), Math.cos(a) * r * 0.98, h, Math.sin(a) * r * 0.98);
-    g.add(b);
+  const sh = new THREE.Shape();
+  const N = 6;
+  for (let i = 0; i < N * 2; i++) {
+    const a = (i / (N * 2)) * Math.PI * 2;
+    const rr = i % 2 ? r * 0.72 : r * 1.08;
+    i ? sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
   }
+  sh.closePath();
+  const wall = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2), lambert(color));
+  const cord = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false }).rotateX(-Math.PI / 2).scale(1.03, 1, 1.03).translate(0, h - 1.4, 0), lambert('#d9cdb0'));
+  const parapet = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false }).rotateX(-Math.PI / 2).scale(1, 1, 1).translate(0, h, 0), lambert('#eee6cf'));
+  const yard = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: false }).rotateX(-Math.PI / 2).scale(0.9, 1, 0.9).translate(0, h + 0.05, 0), lambert('#c9bfa8'));
+  g.add(wall, cord, parapet, yard);
+  // guaritas nas pontas dos baluartes
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const x = Math.cos(a) * r * 1.04, z = Math.sin(a) * r * 1.04;
+    const gt = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.8, 3, 10), lambert('#f6efdc'));
+    gt.position.set(x, h + 1.5, z);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), lambert('#f6efdc'));
+    dome.position.set(x, h + 3, z);
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.2, 0.3), lambert('#2a2a2a'));
+    slit.position.set(Math.cos(a) * (r * 1.04 + 1), h + 1.7, Math.sin(a) * (r * 1.04 + 1));
+    g.add(gt, dome, slit);
+  }
+  // casa do faroleiro / museu dentro do forte
+  const house = new THREE.Mesh(new THREE.BoxGeometry(14, 4, 8), lambert('#f6efdc'));
+  house.position.set(-8, h + 2, -6);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4), lambert('#b9573c'));
+  roof.scale.set(15, 2.4, 9);
+  roof.position.set(-8, h + 5.2, -6);
+  g.add(house, roof);
   return g;
 }
 
 // Farol: torre afunilada em faixas pretas e brancas, com lanterna amarela no alto
 function farol() {
+  // Farol da Barra: torre cônica com faixas pretas e brancas, varanda com guarda-corpo, lanterna de vidro
+  // com montantes e cúpula
   const g = new THREE.Group();
   const H = 22, n = 6;
   for (let i = 0; i < n; i++) {
     const r0 = 3 - (i / n) * 1.1, r1 = 3 - ((i + 1) / n) * 1.1;
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, H / n, 14), lambert(i % 2 ? '#1f2326' : '#f7f5ee'));
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, H / n, 20), lambert(i % 2 ? '#1f2326' : '#f7f5ee'));
     seg.position.y = (i + 0.5) * (H / n);
     g.add(seg);
   }
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.5, 14), lambert('#1f2326'));
-  deck.position.y = H + 0.25;
-  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 2, 10), lambert('#ffe27a', { emissive: '#f2c84b', emissiveIntensity: 0.8 }));
-  lamp.position.y = H + 1.5;
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), lambert('#c4513c'));
-  cap.position.y = H + 2.5;
-  g.add(deck, lamp, cap);
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(3, 2.4, 0.6, 20), lambert('#1f2326'));
+  deck.position.y = H + 0.3;
+  g.add(deck);
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1, 0.08), lambert('#1f2326'));
+    p.position.set(Math.cos(a) * 2.9, H + 1.1, Math.sin(a) * 2.9);
+    g.add(p);
+  }
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.06, 4, 24), lambert('#1f2326'));
+  rail.rotation.x = Math.PI / 2;
+  rail.position.y = H + 1.6;
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 2.4, 12), lambert('#ffe27a', { emissive: '#f2c84b', emissiveIntensity: 0.8, transparent: true, opacity: 0.85 }));
+  lamp.position.y = H + 1.8;
+  g.add(rail, lamp);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.4, 0.12), lambert('#1f2326'));
+    m.position.set(Math.cos(a) * 1.52, H + 1.8, Math.sin(a) * 1.52);
+    g.add(m);
+  }
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(1.7, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), lambert('#c4513c'));
+  cap.position.y = H + 3;
+  const vane = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.4, 6), lambert('#1f2326'));
+  vane.position.y = H + 5.2;
+  g.add(cap, vane);
   return g;
 }
 

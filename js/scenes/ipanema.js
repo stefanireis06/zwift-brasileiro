@@ -65,9 +65,27 @@ function spec() {
     ],
     landmarks: [
       { name: 'Pedra do Arpoador', s: 60, build: (ctx) => {
-        const rock = mound(90, 34, '#7a6f62', 2, 0.7);
-        rock.position.copy(ctx.axis.at(-120, -150));
-        ctx.group.add(rock);
+        // pedra comprida e lisa entrando no mar, com o topo arredondado onde o pessoal vê o pôr do sol
+        const g = new THREE.Group();
+        const rock = mound(1, 1, '#7a6f62', 3, 1);
+        rock.scale.set(70, 28, 34);
+        const hump = mound(1, 1, '#6f655a', 2, 1);
+        hump.scale.set(30, 40, 22);
+        hump.position.set(18, 0, 0);
+        const low = mound(1, 1, '#857a6c', 2, 1);
+        low.scale.set(40, 10, 26);
+        low.position.set(-55, 0, 8);
+        for (const m of [rock, hump, low]) m.material = lambert(m.material.color.getStyle()); // pedra lisa, sem facetas
+        g.add(rock, hump, low);
+        const tones = ['#2f4a6a', '#c8553d', '#e8e2d4', '#f2c84b'];
+        for (let i = 0; i < 14; i++) {
+          const p = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 1.1, 2, 6), lambert(tones[i % 4]));
+          p.position.set(4 + (i % 7) * 3.4, 38.5 - Math.abs((i % 7) - 3) * 0.6, -4 + Math.floor(i / 7) * 4);
+          g.add(p);
+        }
+        g.position.copy(ctx.axis.at(-120, -150));
+        g.rotation.y = ctx.axis.heading(0) + 0.5;
+        ctx.group.add(g);
       } },
       { name: 'Posto 8', s: 420, build: posto(8) },
       { name: 'Posto 9', s: 1150, build: posto(9) },
@@ -91,10 +109,39 @@ function spec() {
     ],
     decor(ctx) {
       // Morro Dois Irmãos e Pedra da Gávea no fim do Leblon
-      const d1 = mound(170, 300, '#4f6b44', 2, 0.8);
+      // Dois Irmãos: o irmão maior com a face íngreme virada para o mar e o menor atrás, e o Vidigal
+      // subindo a encosta com casinhas coloridas
+      const peak = (r, h, color) => {
+        const m = mound(1, 1, color, 3, 1);
+        const p = m.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+          const k = Math.pow(Math.max(0, y), 1.4); // pico mais pontudo
+          p.setXYZ(i, x * (1 - 0.35 * k) * r, k * h, z * (1 - 0.35 * k) * r);
+        }
+        m.geometry.computeVertexNormals();
+        return m;
+      };
+      const d1 = peak(170, 330, '#4f6b44');
       d1.position.copy(ctx.axis.at(4000, 60)).add(farAhead(ctx, 320));
-      const d2 = mound(150, 250, '#56744a', 2, 0.8);
+      const d2 = peak(150, 270, '#56744a');
       d2.position.copy(ctx.axis.at(4000, 200)).add(farAhead(ctx, 480));
+      const cliff = mound(1, 1, '#7d7468', 2, 1);
+      cliff.scale.set(90, 220, 60);
+      cliff.position.copy(d1.position).add(new THREE.Vector3().copy(ctx.axis.at(4000, -60)).sub(ctx.axis.at(4000, 0)).setY(0));
+      const vid = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lambert('#ffffff'), 220);
+      const hc = ['#f2c94c', '#f28fa0', '#7fb8d8', '#e8e2d4', '#c8553d', '#9ad08a', '#d9cdb6'];
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+      for (let i = 0; i < 220; i++) {
+        const a = -1.2 + (i % 22) * 0.06, rr = 120 + Math.floor(i / 22) * 9;
+        const x = d1.position.x + Math.cos(a) * rr, z = d1.position.z + Math.sin(a) * rr;
+        const y = Math.max(0, 330 * Math.pow(Math.max(0, 1 - rr / 175), 1.4) * 0.9);
+        sc.set(5 + (i % 3) * 2, 4 + (i % 4) * 1.5, 5 + (i % 2) * 2);
+        m4.compose(new THREE.Vector3(x, y, z), q, sc);
+        vid.setMatrixAt(i, m4);
+        vid.setColorAt(i, new THREE.Color(hc[i % hc.length]));
+      }
+      ctx.group.add(vid, cliff);
       const gavea = mound(320, 380, '#5f6a58', 2, 0.9);
       gavea.position.copy(ctx.axis.at(4000, 900)).add(farAhead(ctx, 1100));
       const top = mound(160, 60, '#8a8577', 1, 0.9);

@@ -2,7 +2,7 @@ import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, waveTexture, lambert, geo } from './corridor.js';
 import { buildings, trees, palms, lamps, people, umbrellas, placeAt, box, mound, cristo } from './props.js';
 import { facadeMat } from './facade.js';
-import { mat, bx, windowRow, balustrade, column, pediment } from './arch.js';
+import { mat, bx, windowRow, balustrade, column, pediment, glassMat } from './arch.js';
 
 // Aterro do Flamengo pela rota do Strava da Stefani: de Copacabana, por Botafogo e pelo Aterro
 // até o Santos Dumont (10,9 km) e volta. Eixo tirado do GPX (x = leste, z = sul, em metros).
@@ -134,13 +134,7 @@ function spec() {
         }
         placeAt(ctx, g, s, -70).rotation.y += Math.PI / 2;
       } },
-      { name: 'Santos Dumont', s: 10860, both: false, build: (ctx, s) => {
-        const g = new THREE.Group();
-        g.add(box(90, 10, 30, lambert('#e9e6dc')));
-        g.add(box(8, 26, 8, lambert('#d8d3c6'), 50, 0, 0));
-        g.add(box(12, 5, 12, lambert('#5f7a7c', { emissive: '#1d2f33', emissiveIntensity: 0.3 }), 50, 26, 0));
-        placeAt(ctx, g, s + 40, -140);
-      } },
+      { name: 'Santos Dumont', s: 10860, both: false, build: (ctx, s) => placeAt(ctx, santosDumont(), s + 40, -140) },
     ],
     decor(ctx) {
       // Pão de Açúcar e Morro da Urca, Cristo no Corcovado: nas posições reais
@@ -236,6 +230,71 @@ function copaPalace() {
   }
   // jardim da frente com palmeiras baixas em vasos
   bx(g, 6, 0.25, L - 4, mat('#cfc7b6'), FX - 5, 0, 0);
+  return g;
+}
+
+function santosDumont() {
+  // Aeroporto Santos Dumont: terminal modernista de 1947 (irmãos Roberto), longo e baixo, com vidro
+  // corrido entre lajes brancas e pilotis; o terminal novo de vidro ao lado, torre de controle e
+  // aviões no pátio entre o terminal e a pista na beira da baía. Frente para a rota (+x local).
+  const g = new THREE.Group();
+  const white = mat('#f2f0ea'), shade = mat('#dcd8cc');
+  const I4 = new THREE.Matrix4();
+  // terminal antigo
+  const L = 110, D = 30;
+  bx(g, D - 6, 5, L - 6, mat('#3a4a52'), 0, 0, -20);
+  const pil = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.4, 0.4, 5, 10).translate(0, 2.5, 0), white, 24);
+  for (let i = 0; i < 24; i++) pil.setMatrixAt(i, I4.makeTranslation(i % 2 ? D / 2 - 1 : -D / 2 + 1, 0, -20 - L / 2 + 3 + Math.floor(i / 2) * ((L - 6) / 11)));
+  g.add(pil);
+  for (let f = 0; f < 2; f++) {
+    bx(g, D, 1, L, white, 0, 5 + f * 4.6, -20);
+    bx(g, D - 0.6, 3.6, L - 0.6, glassMat('#6f93a8', { cellW: 1.4, cellH: 3.6, w: L, h: 3.6 }), 0, 6 + f * 4.6, -20);
+  }
+  bx(g, D + 2, 1.2, L + 2, white, 0, 14.2, -20);
+  // brises verticais na fachada da cidade
+  const fins = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 8.2, 0.16), white, 40);
+  for (let i = 0; i < 40; i++) fins.setMatrixAt(i, I4.makeTranslation(D / 2 + 0.6, 10.1, -20 - L / 2 + 2 + i * ((L - 4) / 39)));
+  g.add(fins);
+  // terminal novo de vidro
+  bx(g, 26, 16, 60, glassMat('#7fa3b4', { cellW: 2, cellH: 4, w: 60, h: 16 }), 0, 0, 68);
+  bx(g, 30, 1, 64, white, 0, 16, 68);
+  bx(g, 6, 0.5, 40, white, 16, 5, 68); // marquise do embarque
+  // torre de controle
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3, 30, 12).translate(0, 15, 0), shade);
+  shaft.position.set(-26, 0, 40);
+  const cab = new THREE.Mesh(new THREE.CylinderGeometry(5, 3.6, 5, 10).translate(0, 32.5, 0), mat('#4f7484', { emissive: '#10242c', emissiveIntensity: 0.3 }));
+  cab.position.set(-26, 0, 40);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 0.8, 10).translate(0, 35.4, 0), white);
+  cap.position.set(-26, 0, 40);
+  g.add(shaft, cab, cap);
+  // aterro do aeroporto (o terminal e a pista ficam sobre terra, não sobre a baía)
+  bx(g, 170, 0.5, 960, mat('#9aa07c'), -60, -0.3, 0);
+  // pátio, pista e aviões
+  bx(g, 70, 0.1, 260, mat('#8a8c88'), -55, 0, 10);
+  bx(g, 45, 0.12, 900, mat('#5a5c5e'), -115, 0, 0);
+  const marks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.02, 12), mat('#f2f2ee'), 30);
+  for (let i = 0; i < 30; i++) marks.setMatrixAt(i, I4.makeTranslation(-115, 0.14, -430 + i * 30));
+  g.add(marks);
+  for (const [z, rot] of [[-60, 0.2], [-10, 0], [40, -0.15]]) {
+    const plane = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(1.9, 26, 4, 10).rotateZ(Math.PI / 2), white);
+    body.position.y = 3.2;
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(5, 0.4, 30), white);
+    wing.position.set(-1, 2.4, 0);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(3.2, 5, 0.4), mat('#2f6fb8'));
+    tail.position.set(-13, 6, 0);
+    const stab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.3, 10), white);
+    stab.position.set(-13.4, 3.6, 0);
+    for (const dz of [-6, 6]) {
+      const eng = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 3.6, 10).rotateZ(Math.PI / 2), shade);
+      eng.position.set(0.6, 1.6, dz);
+      plane.add(eng);
+    }
+    plane.add(body, wing, tail, stab);
+    plane.rotation.y = Math.PI / 2 + rot;
+    plane.position.set(-50, 0, z);
+    g.add(plane);
+  }
   return g;
 }
 
