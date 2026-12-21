@@ -233,9 +233,17 @@ export class Race {
     route.sample(d, pos, tan);
     const r = w.race;
     let center = pos.clone();
-    if (r && !r.closed) center = w.axis.at(r.axisS(d), 0, new THREE.Vector3());
+    let heading = Math.atan2(tan.x, tan.z);
+    if (r && !r.closed) {
+      // ida e volta: centro e direção pelo eixo da via (a curva da volta junta as duas mãos perto da
+      // largada e deixava o pórtico e as grades na diagonal)
+      const s = r.axisS(d);
+      center = w.axis.at(s, 0, new THREE.Vector3());
+      const lap = w.route.length, x = ((d % lap) + lap) % lap;
+      heading = w.axis.heading(Math.min(Math.max(s, 1), r.oneWay - 1)) + (x < r.oneWay ? 0 : Math.PI);
+    }
     const half = this.sceneInfo.raceHalf ?? (r ? (r.closed ? 3.4 : r.lane + 2.6) : 3.6);
-    return { center, heading: Math.atan2(tan.x, tan.z), half };
+    return { center, heading, half };
   }
 
   // Monta a prova para este cenário e esta meta (metros)

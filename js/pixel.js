@@ -114,7 +114,10 @@ export class PixelPipeline {
             gl_FragDepth = viewZToPerspectiveDepth(-(z * 1.02 + 0.05), uNear, uFar);
           } else gl_FragDepth = 1.0;
         }`,
-      depthTest: false,
+      // o WebGL só grava profundidade com o teste ligado: testa sempre, para gravar a dos pixels grandes
+      // (sem isso as placas nítidas passavam por cima do que fica na frente delas)
+      depthTest: true,
+      depthFunc: THREE.AlwaysDepth,
       depthWrite: true,
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat);
