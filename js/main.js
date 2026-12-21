@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { installLook, setupShadows, followShadow, makePetals, updatePetals, TIME } from './look.js';
 import { SCENES } from './scenes/index.js';
+import { Race } from './race.js';
 import { Game, settle, loadGame, levelOf, dayStreak } from './game.js';
 import { Runner } from './runner.js';
 import { Workout, DEFAULTS, loadLast, saveLast, totalMinutes, totalKm, fmtTime, fmtPace, fmtNum } from './workout.js';
@@ -52,6 +53,7 @@ runner.root.traverse((o) => {
   if (o.isMesh && !o.material.transparent) o.castShadow = true;
 });
 const game = new Game(scene);
+const race = new Race(scene);
 const petals = makePetals();
 scene.add(petals);
 
@@ -115,6 +117,7 @@ function loadScene(sc) {
     if (o.isMesh) o.receiveShadow = false;
   });
   current = sc;
+  race.reset(world, sc, plan().goalKm * 1000);
   prepMinimap();
   camPos.set(0, 0, 0);
 }
@@ -569,11 +572,18 @@ $('start').addEventListener('click', async () => {
     else showToast(`${fmtNum(workout.speedKmh)} km/h`, workout.segment.label || `trecho ${workout.segIndex + 1}`, 2500);
     beep(990, 0.25);
   });
-  workout.on('finish', () => finish(false));
+  workout.on('finish', () => {
+    // cruza a chegada: festa no pórtico e só então o resumo
+    state = 'celebrate';
+    race.celebrate();
+    beep(1320, 0.18, 2);
+    setTimeout(() => state === 'celebrate' && finish(false), 2600);
+  });
 
   runnerDist = 0;
   camView = 0;
   game.reset(world.route, p.goalKm * 1000);
+  race.reset(world, current, p.goalKm * 1000);
   gameShown = -1;
   $('setup').hidden = true;
   $('hud').hidden = false;
@@ -596,6 +606,7 @@ function countdown() {
       beep(1180, 0.3);
       setTimeout(() => (el.hidden = true), 600);
       state = 'running';
+      race.start();
       return;
     }
     el.textContent = n;
@@ -1049,6 +1060,12 @@ function frame(now) {
     const a = now / 9000;
     desired.set(pos.x + Math.sin(a) * 6.5, pos.y + 2.4, pos.z + Math.cos(a) * 6.5);
     look.set(pos.x, 1.1, pos.z);
+  } else if (state === 'celebrate' || state === 'done') {
+    // na chegada a câmera passa à frente e olha de volta para o pórtico
+    desired.copy(pos).addScaledVector(tan, 7.5).addScaledVector(left, 1.5);
+    desired.y += 2.2;
+    look.copy(pos).addScaledVector(tan, -2);
+    look.y += 2.2;
   } else {
     const v = CAM_VIEWS[mode()][camView];
     desired.copy(pos).addScaledVector(tan, -v.back).addScaledVector(left, v.side);
@@ -1082,6 +1099,7 @@ function frame(now) {
       $('hGame').classList.toggle('off', !onPace);
     }
   }
+  race.update(now / 1000, rawDt, runnerDist, workout ? workout.elapsed : 0, state !== 'setup');
   world.update(now / 1000, runnerDist);
   renderer.render(scene, camera);
 

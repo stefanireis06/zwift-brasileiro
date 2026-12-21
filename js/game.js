@@ -285,7 +285,8 @@ export class Game {
     }
     const nextKm = (k + 1) * 1000;
     this.placeGate(0, nextKm < this.goal - 50 ? nextKm : -1, `KM ${k + 1}`);
-    this.placeGate(1, this.goal, 'CHEGADA', `${(this.goal / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`);
+    // a chegada agora é o pórtico da prova (race.js)
+    this.gates[1].visible = false;
     this.gates.forEach((g) => {
       if (g.visible) g.userData.banner.position.y = 3.6 + Math.sin(t * 2) * 0.04;
     });

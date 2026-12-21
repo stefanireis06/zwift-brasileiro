@@ -117,6 +117,7 @@ export function buildCorridor(scene, spec) {
   return {
     route,
     axis,
+    race: { axisS, closed: !!spec.closed, lane: spec.closed ? 0 : spec.lane ?? 2.5, oneWay: L },
     minimap: route.points2D(240),
     landmarks,
     update(t, d) {
@@ -155,7 +156,17 @@ function band(axis, b) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const mat = b.material || new THREE.MeshLambertMaterial({ color: b.color, side: THREE.DoubleSide, map: b.map || null });
+  // chão e asfalto ganham uma granulação suave (sem textura própria, perto do nível da via)
+  const grainy = !b.material && !b.map && !b.emissive && !b.transparent && Math.abs(b.y ?? 0) < 0.2 && b.grain !== false;
+  if (grainy) {
+    const w = Math.abs(b.to - b.from) / 6;
+    for (let i = 0; i <= n; i++) {
+      const s = s0 + (i / n) * (s1 - s0);
+      uv.set([0, s / 6, w, s / 6], i * 4);
+    }
+    g.attributes.uv.needsUpdate = true;
+  }
+  const mat = b.material || new THREE.MeshLambertMaterial({ color: b.color, side: THREE.DoubleSide, map: b.map || (grainy ? grainTexture() : null) });
   mat.side = THREE.DoubleSide;
   if (b.emissive) {
     mat.emissive = new THREE.Color(b.emissive);
@@ -321,4 +332,43 @@ export function waveTexture(dark = '#2b2a27', light = '#efebe1', size = 256) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
+}
+
+// Granulação de chão: manchas grandes e grão fino, perto do branco para só modular a cor
+let GRAIN = null;
+function grainTexture() {
+  if (GRAIN) return GRAIN;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#f4f4f4';
+  x.fillRect(0, 0, 256, 256);
+  const r = mulberry32(99);
+  for (let i = 0; i < 70; i++) {
+    const px = r() * 256, py = r() * 256, rad = 14 + r() * 40;
+    const g = x.createRadialGradient(px, py, 0, px, py, rad);
+    const v = r() < 0.5 ? 'rgba(255,255,255,0.16)' : 'rgba(205,205,205,0.14)';
+    g.addColorStop(0, v);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g;
+    for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) {
+      x.save();
+      x.translate(ox, oy);
+      x.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+      x.restore();
+    }
+  }
+  const img = x.getImageData(0, 0, 256, 256);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const d = (r() - 0.5) * 12;
+    img.data[i] += d;
+    img.data[i + 1] += d;
+    img.data[i + 2] += d;
+  }
+  x.putImageData(img, 0, 0);
+  GRAIN = new THREE.CanvasTexture(cv);
+  GRAIN.wrapS = GRAIN.wrapT = THREE.RepeatWrapping;
+  GRAIN.colorSpace = THREE.SRGBColorSpace;
+  GRAIN.anisotropy = 4;
+  return GRAIN;
 }

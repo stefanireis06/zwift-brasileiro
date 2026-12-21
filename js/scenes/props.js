@@ -7,6 +7,7 @@ import { facadeMat } from './facade.js';
 // Objetos repetidos, prontos para os cenários de rota longa.
 const C = (hex) => new THREE.Color(hex);
 const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
+const FLOWERS = ['#f2c84b', '#ff8fb6', '#f6f1e4', '#e2583e', '#b98be0'].map((c) => new THREE.Color(c));
 
 export function buildings({ every = 26, offset = [24, 40], h = [18, 60], w = [14, 26], d = [14, 24], colors, prob = 0.95, skip, sides, salt = 1, style = 'grid', styles, clearance = 0 }) {
   const box = geo.box();
@@ -36,15 +37,42 @@ export function trees({ every = 10, offset = [6, 30], prob = 0.75, colors, size 
     every, offset, prob, skip, sides, salt,
     parts: [
       { geo: geo.cyl(5), mat: lambert('#5b4636'), cap },
-      { geo: lumpyGeometry(0.5, 0.16, 3), mat: swayMaterial(lambert('#ffffff', { flatShading: true }), 0.035), cap: cap * 2 },
+      { geo: lumpyGeometry(0.5, 0.16, 3), mat: swayMaterial(lambert('#ffffff', { flatShading: true }), 0.035), cap: cap * 3 },
+      { geo: lumpyGeometry(0.5, 0.22, 11), mat: swayMaterial(lambert('#ffffff', { flatShading: true }), 0.02), cap },
+      { geo: geo.ball(0), mat: lambert('#ffffff', { emissive: '#3a2a10', emissiveIntensity: 0.25 }), cap: cap * 2 },
     ],
+    // Três silhuetas (copa redonda em camadas, copa alta e estreita, copa larga de guarda-chuva),
+    // tons variando por árvore e arbustos com flores no pé de parte delas.
     place(r, add) {
       const t = trunk[0] + r() * (trunk[1] - trunk[0]);
-      const s = size[0] + r() * (size[1] - size[0]);
-      add(0, 0, 0, 0, 0.45, t + s * 0.3, 0.45);
-      const c = pick(r, pal);
-      add(1, 0, t + s * 0.35, 0, s * 2, s * 1.6, s * 2, r() * 6, c);
-      if (r() < 0.7) add(1, s * 0.5, t + s * 0.1, s * 0.4, s * 1.3, s, s * 1.3, r() * 6, c.clone().offsetHSL(0, 0, (r() - 0.5) * 0.08));
+      const s = (size[0] + r() * (size[1] - size[0])) * (0.8 + r() * 0.4);
+      const c = pick(r, pal).clone().offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.08, (r() - 0.5) * 0.06);
+      const kind = r();
+      if (kind < 0.2) {
+        // alta e estreita
+        add(0, 0, 0, 0, 0.36, t + s * 0.6, 0.36);
+        add(1, 0, t + s * 0.6, 0, s * 1.2, s * 2.6, s * 1.2, r() * 6, c);
+        add(1, 0, t + s * 1.7, 0, s * 0.8, s * 1.4, s * 0.8, r() * 6, c.clone().offsetHSL(0, 0, 0.04));
+      } else if (kind < 0.42) {
+        // guarda-chuva (copa larga e baixa, tronco mais alto)
+        add(0, 0, 0, 0, 0.4, t * 1.25 + s * 0.2, 0.4);
+        add(1, 0, t * 1.25 + s * 0.3, 0, s * 2.7, s * 0.95, s * 2.4, r() * 6, c);
+        add(1, s * 0.6, t * 1.25 + s * 0.55, 0, s * 1.6, s * 0.7, s * 1.5, r() * 6, c.clone().offsetHSL(0, 0, 0.05));
+      } else {
+        add(0, 0, 0, 0, 0.45, t + s * 0.3, 0.45);
+        add(1, 0, t + s * 0.35, 0, s * 2, s * 1.6, s * 2, r() * 6, c);
+        if (r() < 0.75) add(1, s * 0.5, t + s * 0.1, s * 0.4, s * 1.3, s, s * 1.3, r() * 6, c.clone().offsetHSL(0, 0, (r() - 0.5) * 0.08));
+        if (r() < 0.5) add(1, -s * 0.4, t + s * 0.85, -s * 0.3, s * 1.1, s * 0.9, s * 1.1, r() * 6, c.clone().offsetHSL(0, 0, 0.05));
+      }
+      // sub-bosque: arbusto e, às vezes, flores
+      if (r() < 0.55) {
+        const b = 0.8 + r() * 1.1, dl = (r() - 0.5) * 3, ds = (r() - 0.5) * 3;
+        add(2, dl, b * 0.25, ds, b * 1.5, b, b * 1.3, r() * 6, c.clone().offsetHSL(0.02, 0.05, (r() - 0.6) * 0.1));
+        if (r() < 0.55) {
+          const fc = pick(r, FLOWERS);
+          for (let i = 0; i < 3; i++) add(3, dl + (r() - 0.5) * b, b * (0.55 + r() * 0.3), ds + (r() - 0.5) * b, 0.28, 0.28, 0.28, 0, fc);
+        }
+      }
     },
   };
 }
