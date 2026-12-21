@@ -1,4 +1,4 @@
-# Treino BR
+# Rolê de Casa
 
 Simulador pessoal de corrida e bike indoor com cenários brasileiros em 3D, feito para abrir no Safari do iPhone e adicionar à Tela de Início.
 
