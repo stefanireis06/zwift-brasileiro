@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three.min.js';
 import { installLook, setupShadows, followShadow, makePetals, updatePetals, TIME } from './look.js';
 import { SCENES } from './scenes/index.js';
 import { Race } from './race.js';
+import { Crowd } from './crowd.js';
 import { Game, settle, loadGame, levelOf, dayStreak } from './game.js';
 import { Runner } from './runner.js';
 import { Workout, DEFAULTS, loadLast, saveLast, totalMinutes, totalKm, fmtTime, fmtPace, fmtNum } from './workout.js';
@@ -54,6 +55,7 @@ runner.root.traverse((o) => {
 });
 const game = new Game(scene);
 const race = new Race(scene);
+const crowd = new Crowd(scene);
 const petals = makePetals();
 scene.add(petals);
 
@@ -118,6 +120,7 @@ function loadScene(sc) {
   });
   current = sc;
   race.reset(world, sc, plan().goalKm * 1000);
+  crowd.reset(world, sc);
   prepMinimap();
   camPos.set(0, 0, 0);
 }
@@ -1099,6 +1102,7 @@ function frame(now) {
       $('hGame').classList.toggle('off', !onPace);
     }
   }
+  crowd.update(Math.min(rawDt, 0.1), runnerDist);
   race.update(now / 1000, rawDt, runnerDist, workout ? workout.elapsed : 0, state !== 'setup');
   world.update(now / 1000, runnerDist);
   renderer.render(scene, camera);
@@ -1141,7 +1145,7 @@ requestAnimationFrame(frame);
 
 if (SHOW_STATS) {
   window.__dbg = {
-    camera, runner, scene, SCENES,
+    camera, runner, scene, SCENES, crowd,
     get workout() { return workout; },
     get world() { return world; },
     get dist() { return runnerDist; },

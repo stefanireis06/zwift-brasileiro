@@ -22,6 +22,57 @@ function capsule(r, len, material) {
   return new THREE.Mesh(g, material);
 }
 
+// Perfil de revolução: pontos [raio, y], de baixo para cima
+function lathe(pts, seg = 24) {
+  return new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+}
+
+// Membro com dois ossos e malha única: o primeiro osso fica em `origin` dentro de `parent`, o segundo a
+// len1 abaixo. prof: [distância desde a origem, raio]. Pesos misturados perto da articulação, para a
+// dobra ficar lisa.
+function skinnedLimb(parent, origin, len1, len2, prof, material, top) {
+  const root = new THREE.Bone();
+  root.position.copy(origin);
+  parent.add(root);
+  const mid = new THREE.Bone();
+  mid.position.y = -len1;
+  root.add(mid);
+  const L = prof[prof.length - 1][0];
+  const r0 = prof[0][1], rL = prof[prof.length - 1][1];
+  const pts = [];
+  for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI / 2; pts.push(new THREE.Vector2(rL * Math.sin(a), -L - rL * Math.cos(a) * 0.9)); }
+  const radius = (d) => {
+    for (let i = 0; i < prof.length - 1; i++) {
+      const [d0, a0] = prof[i], [d1, a1] = prof[i + 1];
+      if (d <= d1) { const t = (d - d0) / (d1 - d0); return a0 + (a1 - a0) * (t * t * (3 - 2 * t)); }
+    }
+    return rL;
+  };
+  const body = [];
+  for (let i = 1; i < 24; i++) { const d = L - (i / 24) * L; body.push(new THREE.Vector2(radius(d), -d)); }
+  const capTop = [];
+  for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI / 2; capTop.push(new THREE.Vector2(r0 * Math.cos(a), r0 * Math.sin(a) * 0.9)); }
+  const geo = new THREE.LatheGeometry([...pts, ...body, ...capTop], 16);
+  const pos = geo.attributes.position;
+  const idx = [], wts = [];
+  for (let i = 0; i < pos.count; i++) {
+    const d = -pos.getY(i);
+    const t = Math.min(1, Math.max(0, (d - (len1 - 0.05)) / 0.1));
+    const w = t * t * (3 - 2 * t);
+    idx.push(0, 1, 0, 0);
+    wts.push(1 - w, w, 0, 0);
+  }
+  geo.translate(origin.x, origin.y, origin.z);
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4));
+  const mesh = new THREE.SkinnedMesh(geo, material);
+  mesh.frustumCulled = false;
+  parent.add(mesh);
+  top.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton([root, mid]), mesh.matrixWorld);
+  return { root, mid, mesh };
+}
+
 export class Runner {
   constructor() {
     const skin = mat(COLORS.skin), hair = mat(COLORS.hair), top = mat(COLORS.top);
@@ -33,117 +84,128 @@ export class Runner {
     this.root.add(this.hips);
 
     // Bermuda
-    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.165, 0.2, 14), shorts);
+    const pelvis = new THREE.Mesh(lathe([[0.15, -0.08], [0.165, 0.0], [0.15, 0.1], [0.14, 0.13]]), shorts);
     pelvis.scale.z = 0.75;
-    pelvis.position.y = 0.02;
     this.hips.add(pelvis);
 
-    // Tronco (gira um pouco para frente com a velocidade)
+    // Tronco: uma peça lisa (regata) e o colo/ombros em pele, com alças
     this.torso = new THREE.Group();
     this.torso.position.y = 0.1;
     this.hips.add(this.torso);
-    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.2, 14), top);
-    waist.scale.z = 0.72;
-    waist.position.y = 0.08;
-    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.135, 0.24, 14), top);
-    chest.scale.z = 0.72;
-    chest.position.y = 0.3;
-    const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), skin);
-    shoulders.scale.set(1.15, 0.45, 0.72);
-    shoulders.position.y = 0.42;
-    this.torso.add(waist, chest, shoulders);
-
+    const tank = new THREE.Mesh(lathe([[0.14, -0.02], [0.13, 0.08], [0.15, 0.22], [0.162, 0.3], [0.158, 0.36], [0.12, 0.4]]), top);
+    tank.scale.z = 0.7;
+    const upper = new THREE.Mesh(lathe([[0.15, 0.34], [0.175, 0.39], [0.16, 0.43], [0.1, 0.47], [0.05, 0.5], [0.0, 0.505]]), skin);
+    upper.scale.z = 0.68;
+    this.torso.add(tank, upper);
     // Pescoço e cabeça
     this.head = new THREE.Group();
     this.head.position.y = 0.5;
     this.torso.add(this.head);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.1, 8), skin);
-    neck.position.y = 0.02;
-    const face = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 12), skin);
-    face.scale.set(0.92, 1.08, 1);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.05, 0.12, 12), skin);
+    neck.position.y = 0.03;
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.105, 24, 18), skin);
+    face.scale.set(0.88, 1.12, 0.96);
     face.position.y = 0.16;
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), skin);
-    nose.position.set(0, 0.15, 0.105);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.003, 4, 10), mat(COLORS.ring));
-    ring.position.set(0.012, 0.13, 0.112);
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), skin);
+    jaw.scale.set(1, 0.8, 1);
+    jaw.position.set(0, 0.1, 0.03);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 10, 8), skin);
+    nose.scale.set(0.9, 1.2, 1);
+    nose.position.set(0, 0.148, 0.104);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.008, 0.002, 6, 12), mat(COLORS.ring));
+    ring.position.set(0.009, 0.14, 0.106);
     ring.rotation.y = Math.PI / 2;
-    this.head.add(neck, face, nose, ring);
+    const eyeM = mat('#2a1a12'), browM = mat(COLORS.hair), lipM = mat('#c27a6e');
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0105, 12, 10), eyeM);
+      eye.scale.set(1.15, 1, 0.5);
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 6, 5), mat('#ffffff'));
+      glint.position.set(sx * 0.032, 0.176, 0.099);
+      this.head.add(glint);
+      eye.position.set(sx * 0.036, 0.172, 0.094);
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.0032, 0.024, 2, 6).rotateZ(Math.PI / 2), browM);
+      brow.position.set(sx * 0.037, 0.196, 0.094);
+      brow.rotation.z = sx * -0.12;
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), skin);
+      ear.scale.set(0.5, 1, 0.8);
+      ear.position.set(sx * 0.094, 0.155, 0);
+      this.head.add(eye, brow, ear);
+    }
+    const lips = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), lipM);
+    lips.scale.set(1.05, 0.38, 0.45);
+    lips.position.set(0, 0.112, 0.093);
+    this.head.add(neck, face, nose, ring, lips);
 
-    // Cabelo: topo com risca no meio e volume ondulado até o peito
+    // Cabelo: topo liso com risca no meio e mechas onduladas (alongadas, sem bolinhas) até o peito
     this.hair = new THREE.Group();
     this.head.add(this.hair);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), hair);
-    cap.position.set(0, 0.175, -0.008);
-    cap.rotation.x = -0.25;
-    this.hair.add(cap);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.119, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), hair);
+    cap.position.set(0, 0.178, -0.012);
+    cap.rotation.x = -0.3; // borda da frente sobe: testa livre, volume para trás
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.122, 20, 14), hair);
+    back.scale.set(1.02, 1.05, 0.8);
+    back.position.set(0, 0.15, -0.06);
+    this.hair.add(cap, back);
     this.hairStrands = [];
-    const lumps = [
-      // [x, y, z, raio] em volta da cabeça e caindo pelos ombros
-      [-0.1, 0.1, -0.02, 0.07], [0.1, 0.1, -0.02, 0.07],
-      [-0.12, 0.02, -0.03, 0.07], [0.12, 0.02, -0.03, 0.07],
-      [-0.13, -0.07, -0.02, 0.065], [0.13, -0.07, -0.02, 0.065],
-      [-0.12, -0.15, 0.0, 0.06], [0.12, -0.15, 0.0, 0.06],
-      [0, 0.12, -0.1, 0.09], [-0.07, 0.03, -0.11, 0.085], [0.07, 0.03, -0.11, 0.085],
-      [-0.08, -0.07, -0.1, 0.08], [0.08, -0.07, -0.1, 0.08], [0, -0.04, -0.12, 0.085],
-      [-0.05, -0.16, -0.08, 0.07], [0.05, -0.16, -0.08, 0.07],
+    // mechas: duas cortinas laterais que caem do rosto até o peito, a massa das costas e pontas onduladas
+    const locks = [
+      // [x, y, z, raio, alongamento, inclinação]
+      [-0.1, 0.06, 0.0, 0.05, 1.5, 0.1], [0.1, 0.06, 0.0, 0.05, 1.5, -0.1],
+      [-0.108, -0.03, 0.012, 0.048, 1.5, -0.12], [0.108, -0.03, 0.012, 0.048, 1.5, 0.12],
+      [-0.1, -0.11, 0.02, 0.046, 1.5, 0.14], [0.1, -0.11, 0.02, 0.046, 1.5, -0.14],
+      [-0.07, 0.0, -0.075, 0.075, 2.2, 0.06], [0.07, 0.0, -0.075, 0.075, 2.2, -0.06], [0, 0.01, -0.095, 0.085, 2.1, 0],
+      [-0.115, -0.13, 0.03, 0.04, 1.5, -0.35], [0.115, -0.13, 0.03, 0.04, 1.5, 0.35],
+      [-0.07, -0.16, -0.07, 0.05, 1.4, -0.3], [0.07, -0.16, -0.07, 0.05, 1.4, 0.3], [0, -0.17, -0.09, 0.055, 1.4, 0],
     ];
-    for (const [x, y, z, r] of lumps) {
-      const s = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), hair);
-      s.position.set(x, y + 0.12, z);
-      s.userData.base = s.position.clone();
-      s.userData.weight = Math.max(0, -(y - 0.12)) * 4; // mais embaixo = balança mais
-      this.hair.add(s);
-      this.hairStrands.push(s);
+    for (const [x, y, z, r, k, tilt] of locks) {
+      const l = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), hair);
+      l.scale.set(0.8, k, 0.75);
+      l.position.set(x, y + 0.1, z);
+      l.rotation.z = tilt;
+      l.userData.base = l.position.clone();
+      l.userData.weight = Math.max(0, -(y - 0.1)) * 4;
+      this.hair.add(l);
+      this.hairStrands.push(l);
     }
-    // "Cortina" lisa nas costas, para o cabelo não parecer um amontoado de bolinhas
-    const curtain = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), hair);
-    curtain.scale.set(0.15, 0.2, 0.075);
-    curtain.position.set(0, 0.06, -0.1);
-    curtain.userData.base = curtain.position.clone();
-    curtain.userData.weight = 0.5;
-    this.hair.add(curtain);
-    this.hairStrands.push(curtain);
 
-    // Braços
+    // Braços e pernas: malha contínua com ossos (sem bolinha no cotovelo e no joelho)
+    this.root.updateMatrixWorld(true);
     const arm = (side) => {
-      const shoulder = new THREE.Group();
-      shoulder.position.set(side * 0.19, 0.4, 0);
-      const upper = capsule(0.042, 0.2, skin);
-      const elbow = new THREE.Group();
-      elbow.position.y = -0.27;
-      const fore = capsule(0.036, 0.19, skin);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), skin);
-      hand.position.y = -0.27;
-      elbow.add(fore, hand);
-      shoulder.add(upper, elbow);
-      shoulder.rotation.z = side * 0.12;
-      this.torso.add(shoulder);
-      return { shoulder, elbow };
+      const { root, mid } = skinnedLimb(this.torso, new THREE.Vector3(side * 0.19, 0.4, 0), 0.27, 0.25,
+        [[0, 0.048], [0.08, 0.046], [0.2, 0.038], [0.27, 0.033], [0.33, 0.036], [0.45, 0.029], [0.52, 0.024]], skin, this.root);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 10), skin);
+      hand.scale.set(0.8, 1.35, 0.55);
+      hand.position.y = -0.29;
+      mid.add(hand);
+      return { shoulder: root, elbow: mid };
     };
     this.armL = arm(1);
     this.armR = arm(-1);
+    for (const sx of [-1, 1]) {
+      const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 12), skin);
+      deltoid.scale.set(1, 0.9, 0.9);
+      deltoid.position.set(sx * 0.178, 0.395, 0);
+      this.torso.add(deltoid);
+    }
+    for (const [a, side] of [[this.armL, 1], [this.armR, -1]]) a.shoulder.rotation.z = side * 0.12;
 
-    // Pernas
     const leg = (side) => {
-      const hip = new THREE.Group();
-      hip.position.set(side * 0.085, -0.02, 0);
-      const short = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.2, 10), shorts);
-      short.position.y = -0.09;
-      const thigh = capsule(0.062, 0.3, skin);
-      const knee = new THREE.Group();
-      knee.position.y = -0.42;
-      const shin = capsule(0.05, 0.32, skin);
+      const { root, mid } = skinnedLimb(this.hips, new THREE.Vector3(side * 0.085, -0.02, 0), 0.42, 0.43,
+        [[0, 0.075], [0.15, 0.07], [0.32, 0.056], [0.42, 0.049], [0.52, 0.054], [0.62, 0.048], [0.8, 0.032], [0.85, 0.03]], skin, this.root);
+      const short = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.08, 0.22, 16), shorts);
+      short.position.y = -0.1;
+      root.add(short);
       const ankle = new THREE.Group();
       ankle.position.y = -0.43;
-      const sneaker = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.24), shoe);
-      sneaker.position.set(0, -0.02, 0.05);
-      const sneakerSole = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.025, 0.25), sole);
+      const sneaker = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.15, 4, 12).rotateX(Math.PI / 2), shoe);
+      sneaker.scale.set(1, 0.75, 1);
+      sneaker.position.set(0, -0.025, 0.05);
+      const sneakerSole = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.16, 4, 12).rotateX(Math.PI / 2), sole);
+      sneakerSole.scale.set(1.02, 0.28, 1);
       sneakerSole.position.set(0, -0.06, 0.05);
       ankle.add(sneaker, sneakerSole);
-      knee.add(shin, ankle);
-      hip.add(short, thigh, knee);
-      this.hips.add(hip);
-      return { hip, knee, ankle };
+      mid.add(ankle);
+      return { hip: root, knee: mid, ankle };
     };
     this.legL = leg(1);
     this.legR = leg(-1);
@@ -196,7 +258,7 @@ export class Runner {
     const p = this.phase;
     const g = this.gait;
 
-    const thighAmp = lerp(0.45, 0.85 + Math.min(0.3, (speedKmh - 8) * 0.04), run) * g;
+    const thighAmp = lerp(0.4, 0.62 + Math.min(0.22, (speedKmh - 8) * 0.03), run) * g;
     const s = Math.sin(p);
     const c = Math.cos(p);
 
@@ -212,8 +274,9 @@ export class Runner {
 
     // Braços em oposição às pernas, cotovelo dobrado na corrida
     const armAmp = lerp(0.35, 0.7, run) * g;
-    this.armL.shoulder.rotation.x = s * armAmp;
-    this.armR.shoulder.rotation.x = -s * armAmp;
+    const sa = Math.sin(p - 0.25); // o braço segue a perna com um leve atraso
+    this.armL.shoulder.rotation.x = sa * armAmp;
+    this.armR.shoulder.rotation.x = -sa * armAmp;
     const elbow = lerp(0.25, 1.45, run * g);
     this.armL.elbow.rotation.x = -elbow - 0.15 * Math.max(0, -s) * run;
     this.armR.elbow.rotation.x = -elbow - 0.15 * Math.max(0, s) * run;
@@ -222,7 +285,10 @@ export class Runner {
     const bounce = lerp(0.015, 0.05, run) * g;
     this.hips.position.y = 0.93 - 0.03 * run * g + bounce * Math.abs(c);
     this.hips.rotation.y = s * 0.08 * g;
+    this.hips.rotation.z = c * 0.035 * g; // quadril desce do lado da perna no ar
     this.torso.rotation.y = -s * 0.12 * g;
+    this.torso.rotation.z = -c * 0.03 * g;
+    this.head.rotation.y = s * 0.06 * g; // cabeça compensa a rotação do tronco
     this.torso.rotation.x = lerp(0.03, 0.12, run) * g;
     this.head.rotation.x = -this.torso.rotation.x * 0.8;
 

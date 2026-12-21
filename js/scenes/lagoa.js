@@ -1,7 +1,7 @@
 import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, Axis, lambert, geo } from './corridor.js';
 import { buildings, trees, palms, lamps, people, placeAt, box, mound, cristo, M } from './props.js';
-import { mat, bx, windowRow } from './arch.js';
+import { mat, bx, windowRow, hipRoof, tileMat } from './arch.js';
 
 // Lagoa Rodrigo de Freitas: volta de 7,5 km pela ciclovia, com a água sempre de um lado
 // e o Cristo no alto do Corcovado. Contorno estilizado.
@@ -69,62 +69,70 @@ function spec() {
       buildings({ every: 34, offset: [70, 140], h: [20, 48], colors: cityCols, sides: [OUT], salt: 15, styles: ['balcony', 'band'] }),
     ],
     landmarks: [
-      { name: 'Parque dos Patins', s: 300, build: (ctx, s) => {
-        const rink = new THREE.Mesh(geo.disc(24), lambert('#9fb3b8'));
-        rink.scale.set(30, 1, 18);
-        placeAt(ctx, rink, s, OUT * 22, 0.04);
-        for (let i = 0; i < 3; i++) {
-          const k = new THREE.Group();
-          k.add(box(5, 3, 5, M.white()));
-          k.add(box(7, 0.4, 7, lambert('#2f8a7a'), 0, 3));
-          placeAt(ctx, k, s - 30 + i * 30, OUT * 40);
-        }
-      } },
+      { name: 'Parque dos Patins', s: 300, build: (ctx, s) => placeAt(ctx, patins(IN), s, IN * 3.4) },
       { name: 'Estádio de Remo', s: 1400, build: (ctx, s) => {
-        const g = new THREE.Group();
-        g.add(box(90, 10, 22, M.white()));
-        const roof = box(96, 1.2, 26, lambert('#d8d2c4'), 0, 14);
-        roof.rotation.x = 0.12;
-        g.add(roof);
-        for (let i = 0; i < 6; i++) g.add(box(1, 4, 1, M.dark(), -40 + i * 16, 10, 10));
-        placeAt(ctx, g, s, OUT * 30);
-        // raias de remo na água
-        for (let i = 0; i < 6; i++) {
-          const lane = box(400, 0.15, 0.25, lambert('#f2c84b'), 0, -0.2, 0);
-          placeAt(ctx, lane, s, IN * (30 + i * 12), -0.15).rotation.y += Math.PI / 2;
+        placeAt(ctx, remo(OUT), s, IN * 40); // na beira d'água, arquibancada virada para a raia
+        // raias de remo na água, com boias
+        const buoys = new THREE.InstancedMesh(new THREE.SphereGeometry(0.35, 8, 6), lambert('#f2c84b'), 7 * 40);
+        let k = 0;
+        const m4 = new THREE.Matrix4(), p = new THREE.Vector3();
+        for (let i = 0; i < 7; i++) for (let j = 0; j < 40; j++) {
+          ctx.axis.at(s - 300 + j * 15, IN * (62 + i * 12), p);
+          buoys.setMatrixAt(k++, m4.makeTranslation(p.x, -0.1, p.z));
+        }
+        ctx.group.add(buoys);
+        // barco de oito remadores treinando
+        const shell = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 16, 3, 8).rotateX(Math.PI / 2), lambert('#f2f0ea'));
+        shell.scale.y = 0.45;
+        placeAt(ctx, shell, s + 60, IN * 80, 0);
+        for (let i = 0; i < 8; i++) {
+          const r = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.5, 2, 6), lambert('#2f5d8a'));
+          placeAt(ctx, r, s + 53 + i * 1.9, IN * 80, 0.6);
         }
       } },
       { name: 'Pedalinhos', s: 2600, build: (ctx, s) => {
         const pier = box(4, 0.4, 30, lambert('#8a6b4a'));
         placeAt(ctx, pier, s, IN * 20, 0).rotation.y += Math.PI / 2;
-        for (let i = 0; i < 7; i++) {
-          const swan = new THREE.Group();
-          swan.add(box(2.2, 1, 3.2, M.white()));
-          const neck = new THREE.Mesh(geo.cyl(5), M.white());
-          neck.scale.set(0.35, 1.8, 0.35);
-          neck.position.set(0, 0.9, 1.3);
-          const beak = box(0.3, 0.3, 0.6, lambert('#ef8a4a'), 0, 2.5, 1.6);
-          swan.add(neck, beak);
-          placeAt(ctx, swan, s - 18 + i * 6, IN * (28 + (i % 3) * 7), -0.1);
-          swan.rotation.y += i * 0.9;
+        for (let i = 0; i < 9; i++) {
+          const sw = swan(i);
+          placeAt(ctx, sw, s - 24 + i * 6, IN * (28 + (i % 3) * 8), -0.15);
+          sw.rotation.y += i * 0.9;
         }
       } },
       { name: 'Parque da Catacumba', s: 3700, build: (ctx, s) => {
-        // morro coberto de mata do lado de fora
-        const hill = mound(160, 120, '#466f3a', 2, 0.8);
-        hill.position.copy(ctx.axis.at(s, OUT * 190));
+        // morro coberto de Mata Atlântica do lado de fora, com o portão do parque
+        const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), lambert('#466f3a'));
+        hill.scale.set(170, 130, 140);
+        hill.position.copy(ctx.axis.at(s, OUT * 200));
+        const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), lambert('#ffffff'), 160);
+        const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+        let seed = 9;
+        const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+        for (let i = 0; i < 160; i++) {
+          const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 0.9;
+          const x = Math.cos(a) * d, z = Math.sin(a) * d;
+          const y = 130 * Math.sqrt(Math.max(0, 1 - d * d));
+          const k = 6 + r() * 5;
+          m4.compose(new THREE.Vector3(hill.position.x + x * 170, y, hill.position.z + z * 140), q, new THREE.Vector3(k, k * 0.7, k));
+          crowns.setMatrixAt(i, m4);
+          crowns.setColorAt(i, new THREE.Color(['#3f6a34', '#4f7a3c', '#355f2e', '#5a8a44'][i % 4]));
+        }
         const gate = new THREE.Group();
         gate.add(box(1.4, 4, 1.4, lambert('#8a7a62'), -5, 0, 0));
         gate.add(box(1.4, 4, 1.4, lambert('#8a7a62'), 5, 0, 0));
         gate.add(box(12, 1, 1.6, lambert('#8a7a62'), 0, 4, 0));
         placeAt(ctx, gate, s, OUT * 14);
-        ctx.group.add(hill);
+        ctx.group.add(hill, crowns);
       } },
       { name: 'Corte do Cantagalo', s: 4700, build: (ctx, s) => {
-        // paredão de pedra cortado ao lado da avenida
-        for (let i = 0; i < 8; i++) {
-          const rock = box(40, 26 + (i % 3) * 8, 18, lambert(i % 2 ? '#7d7466' : '#8a8172'));
-          placeAt(ctx, rock, s - 140 + i * 40, OUT * 42);
+        // paredão de pedra cortado ao lado da avenida, com mata no alto
+        for (let i = 0; i < 6; i++) {
+          const rock = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), lambert(i % 2 ? '#7d7466' : '#8a8172'));
+          rock.scale.set(38, 34 + (i % 3) * 10, 22);
+          placeAt(ctx, rock, s - 120 + i * 48, OUT * 52, -2);
+          const top = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), lambert('#4f7a3c'));
+          top.scale.set(22, 9, 14);
+          placeAt(ctx, top, s - 120 + i * 48, OUT * 56, 30 + (i % 3) * 9);
         }
       } },
       { name: 'Clube Piraquê', s: 6000, build: (ctx, s) => {
@@ -257,6 +265,86 @@ function piraque() {
     c.position.set(x, 5.4, z);
     g.add(c);
   }
+  return g;
+}
+
+// Parque dos Patins: pista de patinação clara, quiosques com guarda-sóis e mesas, palmeiras.
+// O lado de fora da lagoa (side) fica em +x local quando side > 0.
+function patins(side) {
+  const g = new THREE.Group();
+  const sx = side;
+  bx(g, 58, 0.3, 120, mat('#86b05a'), sx * 29, -0.2, 0); // aterro do parque sobre a beira da lagoa
+  const rink = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), mat('#a9bcc0'));
+  rink.scale.set(16, 1, 30);
+  rink.position.set(sx * 22, 0.05, 0);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(0.97, 1.03, 40).rotateX(-Math.PI / 2), mat('#e8e2d4'));
+  rim.scale.set(16, 1, 30);
+  rim.position.set(sx * 22, 0.06, 0);
+  g.add(rink, rim);
+  const cols = ['#e2583e', '#2f8a7a', '#f2c84b', '#4a8ad8'];
+  for (let i = 0; i < 4; i++) {
+    const z = -45 + i * 30;
+    bx(g, 5, 3, 4, mat('#f4f2ec'), sx * 44, 0, z);
+    bx(g, 6.5, 0.4, 5.5, mat(cols[i]), sx * 44, 3, z);
+    for (let j = 0; j < 3; j++) {
+      const x = sx * (36 - j * 4), zz = z + (j % 2 ? 4 : -4);
+      bx(g, 0.1, 2.4, 0.1, mat('#eeeeee'), x, 0, zz);
+      const um = new THREE.Mesh(new THREE.ConeGeometry(1.8, 0.6, 10), mat(cols[(i + j) % 4]));
+      um.position.set(x, 2.6, zz);
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.08, 10), mat('#f2f0ea'));
+      t.position.set(x, 0.75, zz);
+      g.add(um, t);
+    }
+  }
+  return g;
+}
+
+// Estádio de Remo: arquibancada branca em degraus com cobertura em balanço sobre pilares finos,
+// de frente para a raia. A raia fica no lado -x local quando side > 0.
+function remo(side) {
+  const g = new THREE.Group();
+  const sx = side;
+  const white = mat('#f2f0ea'), shade = mat('#d8d2c4');
+  bx(g, 30, 0.3, 112, mat('#d8d0bc'), sx * 10, -0.2, 0);
+  for (let i = 0; i < 8; i++) bx(g, 2, 0.9 + i * 0.9, 100, i % 2 ? white : shade, sx * (4 + i * 2), 0, 0);
+  bx(g, 18, 0.5, 104, white, sx * 10, 13, 0);
+  for (let i = 0; i < 9; i++) bx(g, 0.5, 13, 0.5, mat('#3a3f42'), sx * 19, 0, -48 + i * 12);
+  // assentos coloridos
+  const seats = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.35, 0.5), mat('#ffffff'), 8 * 60);
+  const m4 = new THREE.Matrix4(), cols = ['#2f5d8a', '#f2c84b', '#e2583e', '#5fb05a'];
+  let k = 0;
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 60; j++) {
+    seats.setMatrixAt(k, m4.makeTranslation(sx * (4.4 + i * 2), 0.9 + i * 0.9 + 0.17, -47 + j * 1.6));
+    seats.setColorAt(k++, new THREE.Color(cols[i % 4]));
+  }
+  g.add(seats);
+  // torre de chegada
+  bx(g, 4, 16, 4, white, sx * 2, 0, 56);
+  bx(g, 5, 3, 5, mat('#4f7484', { emissive: '#10242c', emissiveIntensity: 0.3 }), sx * 2, 16, 56);
+  return g;
+}
+
+// Pedalinho de cisne: casco branco arredondado, pescoço curvo, bico laranja e asas
+function swan(i) {
+  const g = new THREE.Group();
+  const white = mat('#f6f4ee');
+  const hull = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), white);
+  hull.scale.set(1.2, 0.6, 1.7);
+  hull.position.y = 0.4;
+  const seat = bx(g, 1.4, 0.3, 1.2, mat(['#2f8a7a', '#e2583e', '#4a8ad8'][i % 3]), 0, 0.6, -0.2);
+  const neck = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.6, 1.2], [0, 1.4, 1.7], [0, 2.3, 1.5], [0, 2.6, 1.9]].map((p) => new THREE.Vector3(...p))), 16, 0.18, 8), white);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), white);
+  head.position.set(0, 2.65, 1.95);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 8).rotateX(Math.PI / 2), mat('#ef8a4a'));
+  beak.position.set(0, 2.6, 2.3);
+  for (const sx of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), white);
+    wing.scale.set(0.25, 0.5, 1.1);
+    wing.position.set(sx * 1.05, 0.85, -0.3);
+    wing.rotation.x = 0.3;
+    g.add(wing);
+  }
+  g.add(hull, neck, head, beak);
   return g;
 }
 

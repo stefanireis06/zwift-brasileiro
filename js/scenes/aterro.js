@@ -28,6 +28,7 @@ export const ATERRO = {
 
 // trechos da rota
 const COPA = [0, 2350], CITY = [2350, 4300], BAY = [4300, ONE];
+const BOTA = [4300, 6200], FLAM = [6200, ONE]; // orla de Botafogo (praia) e Aterro (gramado)
 const inR = (s, [a, b]) => s >= a && s < b;
 
 function spec() {
@@ -56,9 +57,15 @@ function spec() {
       { s: CITY, from: -22, to: -30, color: '#cfc7b6', y: 0.03 },
       // enseada e Aterro: gramado do parque e baía
       { s: BAY, from: -2.4, to: -6, color: '#d8d1c2', y: 0.02 },
-      { s: BAY, from: -6, to: -96, color: '#79a453', y: 0.0, step: 16 },
-      { s: BAY, from: -96, to: -104, color: '#e3dccb', y: 0.0, step: 16 },
-      { s: BAY, from: -104, to: -1400, color: '#3f8fa6', y: -0.25, emissive: '#0b3a4a', emissiveI: 0.3, step: 24 },
+      // Botafogo: canteiro com jardim, faixa de areia da praia e a enseada
+      { s: BOTA, from: -6, to: -22, color: '#79a453', y: 0.0, step: 16 },
+      { s: BOTA, from: -22, to: -62, color: '#ecdcb5', y: -0.05, step: 16 },
+      { s: BOTA, from: -61, to: -66, color: '#eaf4f1', y: -0.18, step: 16 },
+      { s: BOTA, from: -65, to: -1400, color: '#3f8fa6', y: -0.25, emissive: '#0b3a4a', emissiveI: 0.3, step: 24 },
+      // Aterro do Flamengo: gramado do parque, mureta e baía
+      { s: FLAM, from: -6, to: -96, color: '#79a453', y: 0.0, step: 16 },
+      { s: FLAM, from: -96, to: -104, color: '#e3dccb', y: 0.0, step: 16 },
+      { s: FLAM, from: -104, to: -1400, color: '#3f8fa6', y: -0.25, emissive: '#0b3a4a', emissiveI: 0.3, step: 24 },
     ],
     props: [
       palms({ every: 15, offset: [8, 10], sides: [-1], prob: 0.85, skip: (s) => !inR(s, COPA) }),
@@ -67,7 +74,9 @@ function spec() {
       buildings({ every: 30, offset: [70, 110], h: [30, 60], sides: [1], salt: 9, colors: cityCols, styles: ['balcony', 'band'], clearance: 30, skip: gloria }),
       buildings({ every: 24, offset: [34, 40], h: [18, 36], sides: [-1], salt: 15, colors: cityCols, styles: ['grid', 'balcony'], clearance: 26, skip: (s) => !inR(s, CITY) }),
       // Aterro: árvores do parque de Burle Marx, palmeiras imperiais em fila
-      trees({ every: 9, offset: [10, 90], sides: [-1], prob: 0.7, salt: 21, skip: (s) => !inR(s, BAY), colors: ['#3f7a3a', '#4f8a40', '#5f9a48', '#6fa452', '#2f6a34'] }),
+      trees({ every: 14, offset: [9, 18], sides: [-1], prob: 0.7, salt: 27, skip: (s) => !inR(s, BOTA), colors: ['#3f7a3a', '#4f8a40', '#5f9a48'] }),
+      umbrellas({ every: 9, offset: [28, 56], prob: 0.4, salt: 29, skip: (s) => !inR(s, BOTA) }),
+      trees({ every: 9, offset: [10, 90], sides: [-1], prob: 0.7, salt: 21, skip: (s) => !inR(s, FLAM), colors: ['#3f7a3a', '#4f8a40', '#5f9a48', '#6fa452', '#2f6a34'] }),
       palms({ every: 12, offset: [5, 5.5], sides: [-1], prob: 0.9, salt: 23, straight: true, height: [12, 16], skip: (s) => !inR(s, BAY) }),
       lamps({ every: 40, offset: [2.9, 2.9], sides: [1, -1], height: 5 }),
       people({ every: 16, offset: [3.5, 6], prob: 0.45, sides: [1, -1] }),
@@ -75,9 +84,28 @@ function spec() {
     landmarks: [
       { name: 'Praia de Copacabana', s: 80, build: () => {} },
       { name: 'Copacabana Palace', s: 2300, build: (ctx, s) => placeAt(ctx, copaPalace(), s, 50) },
+      { name: 'Praia de Botafogo', s: 4700, build: (ctx, s) => {
+        // redes de vôlei e futevôlei na areia, quiosques na calçada
+        for (let i = 0; i < 4; i++) {
+          const net = new THREE.Group();
+          for (const z of [-4.5, 4.5]) net.add(box(0.12, 2.5, 0.12, lambert('#eeeeee'), 0, 0, z));
+          net.add(box(0.04, 0.9, 9, lambert('#f4f2ec', { transparent: true, opacity: 0.7 }), 0, 1.5, 0));
+          placeAt(ctx, net, s - 120 + i * 90, -42);
+        }
+        for (let i = 0; i < 3; i++) {
+          const k = new THREE.Group();
+          k.add(box(4, 2.8, 4, lambert('#f4f2ec')), box(5.5, 0.4, 5.5, lambert(['#2f8a7a', '#e2583e', '#f2c84b'][i]), 0, 2.8));
+          placeAt(ctx, k, s - 80 + i * 160, -16);
+        }
+      } },
+      { name: 'Botafogo Praia Shopping', s: 4980, build: (ctx, s) => placeAt(ctx, botafogoShopping(), s, 52) },
       { name: 'Enseada de Botafogo', s: 5300, build: (ctx, s) => {
-        // veleiros parados na enseada
-        for (let i = 0; i < 7; i++) placeAt(ctx, sailboat(i), s - 300 + i * 90, -150 - (i % 3) * 60, -0.2);
+        // a enseada cheia de veleiros e lanchas ancorados, com o Pão de Açúcar ao fundo
+        for (let i = 0; i < 26; i++) {
+          const b = sailboat(i);
+          placeAt(ctx, b, s - 500 + (i % 13) * 75 + (i > 12 ? 30 : 0), -110 - (i > 12 ? 90 : 0) - (i % 3) * 25, -0.2);
+          b.rotation.y += 0.6 + (i % 5) * 0.08; // todos apontam para o vento
+        }
       } },
       { name: 'Praia do Flamengo', s: 7400, build: () => {} },
       { name: 'Outeiro da Glória', s: 9120, build: (ctx, s) => {
@@ -295,6 +323,21 @@ function santosDumont() {
     plane.position.set(-50, 0, z);
     g.add(plane);
   }
+  return g;
+}
+
+function botafogoShopping() {
+  // Botafogo Praia Shopping (aproximado): prédio largo de vidro azulado e concreto claro de frente para
+  // a enseada, com faixas horizontais e um volume curvo no topo. Fachada voltada para a rota (-x local).
+  const g = new THREE.Group();
+  bx(g, 30, 36, 60, glassMat('#7fa3b4', { cellW: 2, cellH: 3.6, w: 60, h: 36 }), 0, 0, 0);
+  for (let i = 0; i <= 9; i++) bx(g, 30.6, 0.6, 60.6, mat('#f2f0ea'), 0, i * 3.6, 0);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(12, 12, 58, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), mat('#e8e6de'));
+  crown.rotation.y = 0;
+  crown.position.set(0, 36, 0);
+  crown.scale.set(1, 0.35, 1);
+  g.add(crown);
+  bx(g, 6, 0.6, 40, mat('#f2f0ea'), -18, 5, 0); // marquise
   return g;
 }
 
