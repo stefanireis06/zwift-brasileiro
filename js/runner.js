@@ -325,9 +325,20 @@ Runner.prototype.updateBike = function (dt, speedKmh, moved) {
   this.torso.rotation.set(0.72, 0, 0);
   this.torso.scale.setScalar(1);
   this.head.rotation.x = -0.62;
+  // Braços por cinemática inversa até o guidão (y 0,98, z 0,36)
+  this.root.updateMatrixWorld(true);
+  const la = 0.27, lb = 0.28, tilt = this.torso.rotation.x;
   for (const [arm, side] of [[this.armL, 1], [this.armR, -1]]) {
-    arm.shoulder.rotation.set(-0.62, 0, side * 0.1);
-    arm.elbow.rotation.x = -0.35;
+    arm.shoulder.rotation.set(0, 0, 0);
+    arm.shoulder.updateMatrixWorld(true);
+    const sp = this.root.worldToLocal(arm.shoulder.getWorldPosition(new THREE.Vector3()));
+    const dy = 1.0 - sp.y, dz = 0.36 - sp.z;
+    const D = clamp(Math.hypot(dy, dz), 0.2, la + lb - 0.01);
+    const phi = Math.atan2(-dz, -dy);
+    const alpha = Math.acos(clamp((la * la + D * D - lb * lb) / (2 * la * D), -1, 1));
+    const beta = Math.acos(clamp((la * la + lb * lb - D * D) / (2 * la * lb), -1, 1));
+    arm.shoulder.rotation.set(phi + alpha - tilt, 0, side * 0.06);
+    arm.elbow.rotation.x = -(Math.PI - beta);
   }
   // Pernas por cinemática inversa até o pedal
   const lt = 0.42, ls = 0.47;
