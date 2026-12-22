@@ -100,7 +100,7 @@ const glowTex = (stops) => {
 // Poças de luz embaixo das luminárias e um clarão em volta da lâmpada
 function lights(g, each, route, posts, k) {
   const N = 26;
-  const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col('#ffb45e').multiplyScalar(0.95 * k), map: glowTex([[0, 0.85], [0.35, 0.55], [0.7, 0.18], [1, 0]]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }), N);
+  const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col('#ffb45e').multiplyScalar(0.5 * k), map: glowTex([[0, 0.85], [0.35, 0.55], [0.7, 0.18], [1, 0]]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }), N);
   const halo = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: col('#ffc878').multiplyScalar(0.7 * k), map: glowTex([[0, 1], [0.2, 0.6], [0.55, 0.14], [1, 0]]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), N);
   const near = new THREE.PointLight('#ffb870', 0, 15, 1.2); // luz quente em quem passa embaixo
   for (const m of [pool, halo]) { m.frustumCulled = false; m.count = 0; m.renderOrder = 3; g.add(m); }
@@ -171,7 +171,7 @@ function lights(g, each, route, posts, k) {
       // perto da luminária a luz vem dela; longe, fica um resto fraco em cima de quem corre
       const u = Math.max(0, 1 - Math.sqrt((b.hx - me.x) ** 2 + (b.hz - me.z) ** 2) / 15);
       near.position.set(me.x - tan.x * 2, 4.2, me.z - tan.z * 2).lerp(p.set(b.hx, b.h - 0.3, b.hz), u);
-      near.intensity = k * (7 + 10 * u);
+      near.intensity = k * (6 + 4 * u);
     }
   };
 }
