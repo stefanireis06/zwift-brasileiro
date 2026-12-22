@@ -892,6 +892,7 @@ function renderConqCard() {
   const next = conq.LIST.filter((x) => !c.got[x.id]).map((x) => ({ x, p: x.prog(h, c) })).sort((a, b) => b.p.a / b.p.b - a.p.a / a.p.b)[0];
   $('conqNext').textContent = next ? `Mais perto: ${next.x.name}` : 'Todas liberadas';
 }
+let conqSel = null;
 function renderConq() {
   const c = conq.load(), h = loadHistory();
   // Rio a São Paulo pela Dutra (distâncias aproximadas)
@@ -910,27 +911,36 @@ function renderConq() {
     <svg viewBox="0 0 310 84" role="img" aria-label="${Math.floor(p.a)} de ${p.b} km do Rio a São Paulo"><path class="way" d="${line(pts)}"/>${k > 0 ? `<path class="gone" d="${line(cut)}"/>` : ''}
     ${stops.map((s, i) => `<circle cx="${s[2]}" cy="${s[3]}" r="5"${p.a >= s[0] ? ' class="on"' : ''}/><text x="${s[2] + (i === 0 ? 10 : i === stops.length - 1 ? -8 : 0)}" y="${s[3] + (i === 0 || i === stops.length - 1 ? 22 : -13)}" text-anchor="${anchor(i)}">${s[1]}</text>`).join('')}</svg>
     <p class="note">${c.got.riosp ? 'Você chegou. Peça ao Claude o cenário que quer.' : 'Corrida e bike somadas. Na chegada, você escolhe um cenário novo.'}</p>`;
-  const grid = $('conqGrid');
+  // grade compacta: imagem e nome. O toque mostra embaixo como ganhar e o que libera.
+  const grid = $('conqGrid'), list = conq.LIST.filter((x) => x.id !== 'riosp');
+  const prog = (x) => x.prog(h, c);
+  if (!conqSel) conqSel = (list.filter((x) => !c.got[x.id]).sort((a, b) => prog(b).a / prog(b).b - prog(a).a / prog(a).b)[0] || list[0]).id;
   grid.innerHTML = '';
-  for (const x of conq.LIST) {
-    if (x.id === 'riosp') continue;
-    const on = !!c.got[x.id], q = x.prog(h, c);
-    const d = el('article', 'ccell' + (on ? ' on' : ''));
-    const im = el('div', 'cimg');
+  for (const x of list) {
+    const on = !!c.got[x.id], q = prog(x);
+    const d = el('button', 'ccell' + (on ? ' on' : ''));
+    d.type = 'button';
+    d.setAttribute('aria-pressed', x.id === conqSel);
+    const im = el('span', 'cimg');
     if (on) im.append(conqImg(x.id));
-    d.append(im, el('h2', '', x.name), el('p', 'cgift', on && x.id === 'carta' ? `Noite liberada em ${Object.keys(c.noite).map((s) => SCENES.find((y) => y.id === s)?.name).filter(Boolean).join(', ')}` : x.gift));
-    if (!on) {
-      d.append(el('p', '', x.how));
-      if (q.b > 1) {
-        const t = el('span', 'lvl-track'), b = el('i');
-        b.style.width = `${(q.a / q.b) * 100}%`;
-        t.append(b);
-        d.append(t);
-      }
-      if (q.txt) d.append(el('p', 'cprog', q.txt));
+    else if (q.b > 1) {
+      const b = el('i');
+      b.style.width = `${(q.a / q.b) * 100}%`;
+      im.append(b);
     }
+    d.append(im, el('span', 'cname', x.name));
+    d.addEventListener('click', () => {
+      conqSel = x.id;
+      renderConq();
+    });
     grid.append(d);
   }
+  const x = list.find((y) => y.id === conqSel), on = !!c.got[x.id], q = prog(x);
+  const places = Object.keys(c.noite).map((k) => SCENES.find((y) => y.id === k)?.name).filter(Boolean).join(', ');
+  const det = $('conqDet');
+  det.innerHTML = '';
+  det.append(el('p', '', x.how), el('p', 'cgift' + (on ? ' on' : ''), on ? `Liberou: ${x.id === 'carta' ? `noite em ${places}` : x.gift.toLowerCase()}` : `Libera: ${x.gift.toLowerCase()}`));
+  if (q.txt && (!on || x.id === 'carta')) det.append(el('p', 'cprog', q.txt));
   const rows = conq.weekPlan(Date.now(), h, c), box = $('conqRows');
   $('conqWeek').hidden = !rows.length;
   box.innerHTML = '';
@@ -956,6 +966,7 @@ function renderConq() {
   }
 }
 $('conqCard').addEventListener('click', () => {
+  conqSel = null;
   renderConq();
   $('setup').hidden = true;
   $('conquistas').hidden = false;
