@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.min.js';
+import { NIGHT } from './vox.js';
 
 // Fachadas com janelas no tamanho real, em qualquer prédio.
 // A textura é repetida por andar (cellH metros) e por módulo de janela (cellW metros),
@@ -61,9 +62,10 @@ export function facadeMat(color = '#ffffff', { style = 'grid', cellW = 3.4, cell
   mat.defines = { BLOCKS: 1 };
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uCell = { value: new THREE.Vector2(cellW * 4, cellH * 4) };
+    sh.uniforms.uNight = NIGHT;
     sh.uniforms.uGround = { value: ground };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec2 uCell;\nuniform float uGround;\nvarying float vRoof;\nvarying float vY;')
+      .replace('#include <common>', '#include <common>\nuniform vec2 uCell;\nuniform float uGround;\nvarying float vRoof;\nvarying float vY;\nvarying float vSeed;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -72,13 +74,28 @@ export function facadeMat(color = '#ffffff', { style = 'grid', cellW = 3.4, cell
           fScale = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
         #endif
         vec3 fp = position * fScale;
+        vSeed = 0.0;
+        #ifdef USE_INSTANCING
+          vSeed = floor(instanceMatrix[3].x) + floor(instanceMatrix[3].z) * 3.0;
+        #endif
         vRoof = step(0.5, abs(normal.y));
         vY = fp.y;
         float fu = abs(normal.x) > 0.5 ? fp.z : fp.x;
         vMapUv = vRoof > 0.5 ? vec2(0.001, 0.001) : vec2(fu / uCell.x, fp.y / uCell.y);`
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vRoof;\nvarying float vY;\nuniform float uGround;')
+      .replace('#include <common>', '#include <common>\nvarying float vRoof;\nvarying float vY;\nvarying float vSeed;\nuniform float uGround, uNight;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        // à noite, parte das janelas acende (uNight passa de 1 só na versão noturna)
+        if (uNight > 1.05 && vRoof < 0.5) {
+          vec2 cu = vMapUv * 4.0, cf = fract(cu), ci = floor(cu);
+          float on = step(fract(sin(dot(ci, vec2(12.99, 78.23)) + vSeed) * 43758.5), 0.34);
+          on *= step(0.24, cf.x) * step(cf.x, 0.76) * step(0.26, cf.y) * step(cf.y, 0.78);
+          totalEmissiveRadiance += on * vec3(1.0, 0.66, 0.3) * 0.95;
+        }`
+      )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>

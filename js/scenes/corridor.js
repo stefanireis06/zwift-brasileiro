@@ -247,6 +247,7 @@ function makeStream(group, axis, prop, seed, near, open = []) {
     m.count = 0;
     if (near) m.userData.cast = true;
     if (p.noCast) m.userData.noCast = true;
+    if (prop.lamp != null) m.userData.lamp = prop.lamp; // o clima acende uma poça de luz embaixo
     group.add(m);
     return m;
   };

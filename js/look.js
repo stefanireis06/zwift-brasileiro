@@ -41,7 +41,7 @@ export function installLook() {
 
   const L = THREE.ShaderLib.lambert;
   L.vertexShader = L.vertexShader
-    .replace('void main() {', 'varying float vWY;\n#ifdef BLOCKS\nvarying vec3 vBP;\nvarying vec3 vBN;\n#endif\nvoid main() {')
+    .replace('void main() {', 'varying float vWY;\n#ifdef WET\nvarying vec2 vWP;\n#endif\n#ifdef BLOCKS\nvarying vec3 vBP;\nvarying vec3 vBN;\n#endif\nvoid main() {')
     .replace(
       '#include <project_vertex>',
       `#include <project_vertex>
@@ -55,10 +55,13 @@ export function installLook() {
       #ifdef USE_INSTANCING
         lookW = instanceMatrix * lookW;
       #endif
-      vWY = ( modelMatrix * lookW ).y;`
+      vWY = ( modelMatrix * lookW ).y;
+      #ifdef WET
+        vWP = ( modelMatrix * lookW ).xz;
+      #endif`
     );
   L.fragmentShader = L.fragmentShader
-    .replace('void main() {', 'varying float vWY;\n#ifdef BLOCKS\nvarying vec3 vBP;\nvarying vec3 vBN;\n#endif\nvoid main() {')
+    .replace('void main() {', 'varying float vWY;\n#ifdef WET\nvarying vec2 vWP;\nfloat wh( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }\nfloat wn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( wh( i ), wh( i + vec2( 1.0, 0.0 ) ), f.x ), mix( wh( i + vec2( 0.0, 1.0 ) ), wh( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }\n#endif\n#ifdef BLOCKS\nvarying vec3 vBP;\nvarying vec3 vBN;\n#endif\nvoid main() {')
     // parede em blocos com tons próximos (alvenaria), só de perto: de longe viraria chiado no pixel
     .replace(
       '#include <color_fragment>',
@@ -87,6 +90,15 @@ export function installLook() {
         float fres = pow( 1.0 - saturate( dot( normal, V ) ), 3.0 );
         vec3 sunV = normalize( ( viewMatrix * vec4( ${SUN_DIR.x.toFixed(3)}, ${SUN_DIR.y.toFixed(3)}, ${SUN_DIR.z.toFixed(3)}, 0.0 ) ).xyz );
         float back = 0.55 + 0.45 * saturate( -dot( normal, sunV ) + 0.3 );
+        #ifdef WET
+          // chão molhado: mais escuro, com poças que devolvem a cor do céu
+          if ( wN.y > 0.9 && vWY < 0.25 && vWY > -0.12 ) {
+            float pud = smoothstep( 0.5, 0.62, wn( vWP * vec2( 0.42, 0.36 ) ) * 0.7 + wn( vWP * 1.3 ) * 0.3 );
+            float gl = pow( 1.0 - saturate( dot( normal, V ) ), 2.0 );
+            outgoingLight *= 0.72 - 0.16 * pud;
+            outgoingLight = mix( outgoingLight, fogColor * 1.25, ( 0.12 + 0.62 * gl ) * ( 0.25 + 0.75 * pud ) );
+          }
+        #endif
         outgoingLight += fres * back * vec3( 1.0, 0.92, 0.78 ) * ( 0.22 + 0.5 * diffuseColor.rgb );
       }
       #include <opaque_fragment>`

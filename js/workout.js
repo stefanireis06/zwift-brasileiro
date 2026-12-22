@@ -52,6 +52,8 @@ export class Workout {
     this.finished = false;
     this.listeners = {};
     this._warned = -1;
+    this.over = 0; // segundos acima do programado
+    this.under = {}; // segundos abaixo do programado, por trecho
     this.samples = [[0, 0]]; // [segundos, metros] a cada 10 m, para os recordes
   }
 
@@ -103,11 +105,11 @@ export class Workout {
 
   // Retrato do treino, para continuar depois de fechar o app
   snapshot() {
-    const { segments, goal, elapsed, distance, offset, segIndex, segStart, samples } = this;
-    return { segments, goal, elapsed, distance, offset, segIndex, segStart, samples };
+    const { segments, goal, elapsed, distance, offset, segIndex, segStart, samples, over, under } = this;
+    return { segments, goal, elapsed, distance, offset, segIndex, segStart, samples, over, under };
   }
   restore(o) {
-    for (const k of ['segments', 'goal', 'elapsed', 'distance', 'offset', 'segIndex', 'segStart', 'samples']) if (o[k] != null) this[k] = o[k];
+    for (const k of ['segments', 'goal', 'elapsed', 'distance', 'offset', 'segIndex', 'segStart', 'samples', 'over', 'under']) if (o[k] != null) this[k] = o[k];
     this._warned = this.segIndex;
     return this;
   }
@@ -122,6 +124,8 @@ export class Workout {
   tick(dt) {
     if (this.finished) return 0;
     const meters = (this.speedKmh / 3.6) * dt;
+    if (this.offset > 0) this.over += dt;
+    else if (this.offset < 0) this.under[this.segIndex] = (this.under[this.segIndex] || 0) + dt;
     this.elapsed += dt;
     this.distance += meters;
     if (this.distance - this.samples[this.samples.length - 1][1] >= 10) this.samples.push([this.elapsed, this.distance]);

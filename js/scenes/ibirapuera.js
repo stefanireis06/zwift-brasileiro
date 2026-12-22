@@ -7,6 +7,7 @@ import { mulberry32, pointInPolygon, makeSky, noise2, lumpyGeometry } from './co
 import { QUALITY } from '../look.js';
 import { groundTex } from './ground.js';
 import { tuftGeo, palmGeos } from './plants.js';
+import { CLIMA } from '../clima.js';
 import { Vox, NIGHT, voxMat, lampModern, bench, bush, cafe, stall } from './vox.js';
 import { placa } from './marcos3.js';
 
@@ -213,6 +214,7 @@ export function buildIbirapuera(scene) {
 function pickKind(rand) {
   const k = rand();
   if (k < 0.1) return 'palm';
+  if (CLIMA.ipe && k < 0.62) return k < 0.4 ? 'ipeAmarelo' : 'ipeRosa';
   if (k < 0.15) return 'ipeRosa';
   if (k < 0.18) return 'ipeAmarelo';
   if (k < 0.3) return 'tall';
@@ -461,6 +463,7 @@ function addLamps(group, route) {
   const count = Math.floor(route.length / step);
   const lamps = new THREE.InstancedMesh(lampModern().geo(), voxMat(), count);
   lamps.frustumCulled = false;
+  lamps.userData.lamp = 1.2;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), tan = new THREE.Vector3(), o = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
     route.sample(i * step + 20, o, tan);

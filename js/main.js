@@ -5,12 +5,15 @@ import { SCENES } from './scenes/index.js';
 import { Race } from './race.js';
 import { Crowd } from './crowd.js';
 import { Game, settle, loadGame, levelOf, dayStreak } from './game.js';
+import { CLIMA, dress } from './clima.js';
+import { NIGHT, Vox, voxMat } from './scenes/vox.js';
 import { Runner } from './runner.js';
 import { Workout, DEFAULTS, loadLast, saveLast, saveOpen, loadOpen, totalMinutes, totalKm, fmtTime, fmtPace, fmtNum } from './workout.js';
 import { keepAwake } from './wakelock.js';
 import { profileSVG } from './profile.js';
 import { unlock, tryCode } from './owner.js';
 import { ZONES, defaultSpeeds, setPlans, planned, nextPlanned, isToday, buildWorkout } from './plan.js';
+import * as conq from './conquistas.js';
 import { loadHistory, addWorkout, recordsOf, weekTotals, recommend, deleteWorkout, PR_DISTANCES } from './history.js';
 
 const $ = (id) => document.getElementById(id);
@@ -95,6 +98,7 @@ let worldObjs = [];
 let followers = [];
 let sunLight = null;
 let current = null;
+let owner = false; // versão da dona: plano, conquistas e novidades
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
 function disposeObj(o) {
@@ -109,15 +113,23 @@ function disposeObj(o) {
   });
 }
 
+let clima = null, climaKey = '';
 function loadScene(sc) {
-  if (current && current.id === sc.id) return;
+  // novidades liberadas pelas conquistas (só na versão da dona)
+  const on = owner ? conq.active(sc.id) : { clima: null, ipe: false, feira: false };
+  const key = JSON.stringify(on);
+  if (current && current.id === sc.id && key === climaKey) return;
+  climaKey = key;
+  Object.assign(CLIMA, on);
   for (const o of worldObjs) {
     scene.remove(o);
     disposeObj(o);
   }
   const before = new Set(scene.children);
   world = sc.build(scene);
+  clima = dress(scene, scene.children.filter((c) => !before.has(c)), world, sc.id, NIGHT, { Vox, voxMat });
   worldObjs = scene.children.filter((c) => !before.has(c));
+  petals.visible = CLIMA.clima !== 'chuva';
   followers = [];
   scene.traverse((o) => {
     if (o.userData?.followCamera) followers.push(o);
@@ -189,6 +201,7 @@ function chooseScene(s, resetGoal) {
   if (resetGoal) plan().goalKm = s.goalKm;
   loadScene(s);
   renderScenes();
+  renderExtras();
   renderGoal();
   renderSegSummary();
 }
@@ -493,12 +506,14 @@ $('speedsBtn').addEventListener('click', () => {
 
 function renderSetup() {
   renderLevel();
+  renderConqCard();
   renderWeek();
   renderPlan();
   loadScene(pickScene());
   runner.setMode(mode());
   renderModeTabs();
   renderScenes();
+  renderExtras();
   renderGoal();
   renderSegments();
 }
@@ -729,6 +744,13 @@ function finish(early) {
       avg: Math.round(avg * 100) / 100,
       early: !!early,
       efforts,
+      ...conq.facts(workout, {
+        ok: !early || workout.distance >= workout.goal - 5,
+        got: game.flowers,
+        total: game.total,
+        planKey: plan().planDate ? `${mode()}:${plan().planDate}` : null,
+        easyMax: mode() === 'run' ? Math.max(cfg.speeds.run.easy, cfg.speeds.run.long) : cfg.speeds.bike.z2,
+      }),
     });
     prCount = res.prs.length;
     const lines = res.prs.map((p) =>
@@ -763,6 +785,7 @@ function finish(early) {
     const planDone = plan().planDate === dkey(new Date()) && goalDone;
     renderGameSummary(settle({ km: workout.distance / 1000, flowers: game.flowers, total: game.total, goalDone, planDone, prs: prCount }));
   }
+  showNews(owner ? conq.check() : []);
   $('summary').hidden = false;
 }
 
@@ -842,6 +865,146 @@ function renderGameSummary(r) {
   $('sLvl').textContent = r.up
     ? `Subiu para o nível ${r.after.level}.`
     : `Nível ${r.after.level}, faltam ${r.after.need - r.after.into} XP para o próximo.`;
+}
+
+// ---------- Conquistas e novidades (só na versão da dona) ----------
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const conqImg = (id) => {
+  if (id === 'riosp') return null;
+  const i = el('img');
+  i.src = `img/conquistas/${id}.webp`;
+  i.alt = '';
+  return i;
+};
+function renderConqCard() {
+  $('conqCard').hidden = !owner;
+  $('levelBar').hidden = owner;
+  if (!owner) return;
+  const c = conq.load(), h = loadHistory();
+  $('conqN').textContent = conq.LIST.filter((x) => c.got[x.id]).length;
+  $('conqOf').textContent = `de ${conq.LIST.length}`;
+  // a mais perto de sair
+  const next = conq.LIST.filter((x) => !c.got[x.id]).map((x) => ({ x, p: x.prog(h, c) })).sort((a, b) => b.p.a / b.p.b - a.p.a / a.p.b)[0];
+  $('conqNext').textContent = next ? `Mais perto: ${next.x.name}` : 'Todas liberadas';
+}
+function renderConq() {
+  const c = conq.load(), h = loadHistory();
+  // Rio a São Paulo pela Dutra (distâncias aproximadas)
+  const it = conq.LIST.find((x) => x.id === 'riosp'), p = it.prog(h, c), k = p.a / p.b;
+  const stops = [[0, 'Rio', 296, 60], [160, 'Resende', 214, 34], [262, 'Aparecida', 138, 26], [335, 'São José', 84, 44], [430, 'São Paulo', 14, 58]];
+  const pts = stops.map((s) => [s[2], s[3]]);
+  let cut = [pts[0]];
+  for (let i = 1; i < stops.length; i++) {
+    const a = stops[i - 1], b = stops[i];
+    const u = Math.min(1, Math.max(0, (p.a - a[0]) / (b[0] - a[0])));
+    if (u > 0) cut.push([a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u]);
+  }
+  const line = (l) => 'M' + l.map((q) => q.map((v) => v.toFixed(1)).join(' ')).join('L');
+  const anchor = (i) => (i === 0 ? 'end' : i === stops.length - 1 ? 'start' : 'middle');
+  $('conqRoad').innerHTML = `<div class="road-top"><span class="road-num">${Math.floor(p.a)}<small>km</small></span><p><b>${it.name}</b>${c.got.riosp ? 'Escolha o cenário novo' : `faltam ${Math.ceil(p.b - p.a)} km`}</p></div>
+    <svg viewBox="0 0 310 84" role="img" aria-label="${Math.floor(p.a)} de ${p.b} km do Rio a São Paulo"><path class="way" d="${line(pts)}"/>${k > 0 ? `<path class="gone" d="${line(cut)}"/>` : ''}
+    ${stops.map((s, i) => `<circle cx="${s[2]}" cy="${s[3]}" r="5"${p.a >= s[0] ? ' class="on"' : ''}/><text x="${s[2] + (i === 0 ? 10 : i === stops.length - 1 ? -8 : 0)}" y="${s[3] + (i === 0 || i === stops.length - 1 ? 22 : -13)}" text-anchor="${anchor(i)}">${s[1]}</text>`).join('')}</svg>
+    <p class="note">${c.got.riosp ? 'Você chegou. Peça ao Claude o cenário que quer.' : 'Corrida e bike somadas. Na chegada, você escolhe um cenário novo.'}</p>`;
+  const grid = $('conqGrid');
+  grid.innerHTML = '';
+  for (const x of conq.LIST) {
+    if (x.id === 'riosp') continue;
+    const on = !!c.got[x.id], q = x.prog(h, c);
+    const d = el('article', 'ccell' + (on ? ' on' : ''));
+    const im = el('div', 'cimg');
+    if (on) im.append(conqImg(x.id));
+    d.append(im, el('h2', '', x.name), el('p', 'cgift', on && x.id === 'carta' ? `Noite liberada em ${Object.keys(c.noite).map((s) => SCENES.find((y) => y.id === s)?.name).filter(Boolean).join(', ')}` : x.gift));
+    if (!on) {
+      d.append(el('p', '', x.how));
+      if (q.b > 1) {
+        const t = el('span', 'lvl-track'), b = el('i');
+        b.style.width = `${(q.a / q.b) * 100}%`;
+        t.append(b);
+        d.append(t);
+      }
+      if (q.txt) d.append(el('p', 'cprog', q.txt));
+    }
+    grid.append(d);
+  }
+  const rows = conq.weekPlan(Date.now(), h, c), box = $('conqRows');
+  $('conqWeek').hidden = !rows.length;
+  box.innerHTML = '';
+  for (const r of rows) {
+    const l = el('label', 'wk');
+    l.append(el('span', 'hist-date', r.date.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' }).replace('.', '').replace(',', '')), el('span', '', `${r.mode === 'bike' ? 'Bike: ' : ''}${r.title}`));
+    if (r.app) l.append(el('small', '', 'feito no app'));
+    else {
+      const s = el('input', 'switch');
+      s.type = 'checkbox';
+      s.checked = r.done;
+      s.disabled = r.date > new Date();
+      s.setAttribute('aria-label', `Fiz fora do app: ${r.title}`);
+      s.addEventListener('change', () => {
+        conq.toggleOut(r.key);
+        const news = conq.check();
+        renderConq();
+        if (news.length) $('conqGrid').scrollIntoView({ behavior: 'smooth' });
+      });
+      l.append(s);
+    }
+    box.append(l);
+  }
+}
+$('conqCard').addEventListener('click', () => {
+  renderConq();
+  $('setup').hidden = true;
+  $('conquistas').hidden = false;
+  $('conquistas').scrollTop = 0;
+});
+$('conqBack').addEventListener('click', () => {
+  $('conquistas').hidden = true;
+  $('setup').hidden = false;
+  renderConqCard();
+  renderExtras();
+});
+// Liga e desliga o que já foi liberado para o cenário escolhido
+function renderExtras() {
+  const o = owner && current ? conq.options(current.id) : { clima: [] };
+  const box = $('extraChips');
+  box.innerHTML = '';
+  $('extras').hidden = !(o.clima.length || o.ipe || o.feira);
+  if ($('extras').hidden) return;
+  const c = conq.load(), now = conq.active(current.id, c);
+  const chip = (text, on, fn) => {
+    const b = el('button', 'chip' + (on ? ' on' : ''), text);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', on);
+    b.addEventListener('click', () => {
+      fn(c);
+      conq.save(c);
+      loadScene(current);
+      renderExtras();
+    });
+    box.append(b);
+  };
+  for (const [k, t] of o.clima) chip(t, now.clima === k, () => (c.clima[current.id] = now.clima === k ? null : k));
+  if (o.ipe) chip('Ipês floridos', now.ipe, () => (c.ipe = !c.ipe));
+  if (o.feira) chip('Feirinha', now.feira, () => (c.feira = !c.feira));
+}
+function showNews(list) {
+  const box = $('sConq');
+  box.innerHTML = '';
+  box.hidden = !list.length;
+  $('sXp').hidden = $('sLvl').hidden = owner; // na versão da dona, as conquistas ficam no lugar dos níveis
+  $('sFill').parentElement.hidden = owner;
+  for (const { item, sceneId } of list) {
+    const d = el('div'), t = el('div'), im = conqImg(item.id);
+    const where = sceneId && SCENES.find((s) => s.id === sceneId)?.name;
+    t.append(el('span', 'label', 'conquista nova'), el('b', '', item.name), el('p', '', item.id === 'riosp' ? 'Você já pode escolher um cenário novo.' : `Liberou: ${where ? `${where} à noite` : item.gift.toLowerCase()}. Ligue na escolha do cenário.`));
+    if (im) d.append(im);
+    d.append(t);
+    box.append(d);
+  }
 }
 
 // ---------- Tela de histórico ----------
@@ -980,7 +1143,8 @@ function addAway(sec) {
   const m = workout.catchUp(sec * TIME_SCALE);
   quiet = false;
   runnerDist += m;
-  game.resume(runnerDist, game.flowers);
+  // as flores desse pedaço contam, se estava no ritmo
+  game.resume(runnerDist, game.flowers + (workout.offset >= 0 ? game.between(runnerDist - m, runnerDist) : 0));
   camPos.set(0, 0, 0);
   if (state === 'running') showToast(`+${fmtTime(sec)}`, 'tempo fora da tela somado', 3500);
   updateHud();
@@ -1297,6 +1461,7 @@ function frame(now) {
     }
   }
   crowd.update(Math.min(rawDt, 0.1), runnerDist, camera.position);
+  clima(rawDt, runnerDist, camera);
   race.update(now / 1000, rawDt, runnerDist, workout ? workout.elapsed : 0, state !== 'setup');
   world.update(now / 1000, runnerDist);
   renderer.info.reset();
@@ -1345,6 +1510,7 @@ function frame(now) {
 
 // O plano de treino é só da dona do app: vem num arquivo cifrado e abre com o código dela (js/owner.js).
 function showOwner(data) {
+  owner = !!data;
   setPlans(data);
   planIdx = { run: null, bike: null };
   $('codeBox').hidden = !!data;
@@ -1357,7 +1523,7 @@ offerOpen();
 unlock().then((data) => {
   if (!data) return;
   showOwner(data);
-  if (state === 'setup') renderPlan();
+  if (state === 'setup') renderSetup();
 });
 $('codeOpen').addEventListener('click', () => {
   $('codeForm').hidden = !$('codeForm').hidden;

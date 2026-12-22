@@ -5,6 +5,7 @@ import { lumpyGeometry, noise2 } from './common.js';
 import { facadeMat } from './facade.js';
 import { tuftGeo } from './plants.js';
 import { voxMat, signMat, lamp as voxLamp, lampModern } from './vox.js';
+import { CLIMA } from '../clima.js';
 
 // Objetos repetidos, prontos para os cenários de rota longa.
 const C = (hex) => new THREE.Color(hex);
@@ -31,6 +32,14 @@ export function buildings({ every = 26, offset = [24, 40], h = [18, 60], w = [14
       if (r() < 0.75) add(roofPart, dl + (r() - 0.5) * ww * 0.4, hh, (r() - 0.5) * dd * 0.3, ww * 0.3, 2.6 + r() * 2, dd * 0.3);
     },
   };
+}
+
+// Ipê florido (novidade liberada): parte das copas fica amarela ou rosa, sempre as mesmas árvores
+const IPE_Y = C('#ffd23e'), IPE_P = C('#f07cb4');
+function bloom(c, k, part = 0.6) {
+  if (!CLIMA.ipe) return c;
+  const h = (k * 7919) % 1;
+  return h < part * 0.7 ? c.copy(IPE_Y) : h < part ? c.copy(IPE_P) : c;
 }
 
 // Copa em tufinhos perto da câmera; de longe, a copa simples
@@ -91,6 +100,7 @@ export function trees({ every = 10, offset = [6, 30], prob = 0.75, colors, size 
       const s = (size[0] + r() * (size[1] - size[0])) * (0.8 + r() * 0.4);
       const c = pick(r, pal).clone().offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.08, (r() - 0.5) * 0.06);
       const kind = r();
+      bloom(c, t + s);
       if (kind < 0.2) {
         // alta e estreita
         add(0, 0, 0, 0, 0.36, t + s * 0.6, 0.36);
@@ -138,7 +148,7 @@ export function lamps({ every = 40, offset = [4, 4], sides = [1], salt = 4, heig
   LAMP[model] = LAMP[model] || (model === 'classic' ? voxLamp() : lampModern()).geo();
   const k = height / 5;
   return {
-    every, offset, sides, salt, jitter: 0, skip, alley: 15, reach: 260,
+    every, offset, sides, salt, jitter: 0, skip, alley: 15, reach: 260, lamp: model === 'classic' ? 0 : 1.2 * k,
     parts: [{ geo: LAMP[model], mat: voxMat(), cap: 80 }],
     place(r, add, { side }) {
       // o braço da luminária moderna aponta para o caminho
@@ -224,7 +234,7 @@ export function forest({ every = 6, offset = [5, 40], prob = 0.95, salt = 8, sid
       const tall = 6 + r() * 14;
       const s = 3 + r() * 4;
       add(0, 0, 0, 0, 0.6, tall + s * 0.3, 0.6);
-      const c = k < 0.25 ? embauba : pick(r, greens);
+      const c = bloom((k < 0.25 ? embauba : pick(r, greens)).clone(), tall + s, near || Math.abs(lat) < 18 ? 0.4 : 0.12);
       add(1, 0, tall + s * 0.3, 0, s * 2, s * 1.4, s * 2, r() * 6, c);
       add(1, s * 0.6, tall - s * 0.1, s * 0.3, s * 1.4, s, s * 1.4, r() * 6, c.clone().offsetHSL(0, 0, -0.04));
     },

@@ -13,7 +13,7 @@
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
   <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/app.css?v=18">
+  <link rel="stylesheet" href="css/app.css?v=19">
   <title>Rolê de Casa</title>
 </head>
 <body>
@@ -60,6 +60,12 @@
         <span id="lvlStreak" class="lvl-streak"></span>
       </div>
 
+      <button id="conqCard" class="week" hidden>
+        <span class="week-num"><span id="conqN">0</span><small id="conqOf"></small></span>
+        <span class="week-txt"><span class="label">conquistas</span><span id="conqNext" class="week-note"></span></span>
+        <span class="week-go">Ver</span>
+      </button>
+
       <button id="weekCard" class="week">
         <span class="week-num"><span id="weekKm">0</span><small>km</small></span>
         <span class="week-txt"><span id="weekLabel" class="label">últimos 7 dias</span><span id="weekNote" class="week-note"></span></span>
@@ -89,6 +95,10 @@
       <div class="block">
         <p class="label">Cenário</p>
         <div id="scenes" class="cards"></div>
+        <div id="extras" hidden>
+          <p class="label">Novidades neste cenário</p>
+          <div id="extraChips" class="chips"></div>
+        </div>
         <button id="tourBtn" class="add tour-btn">Passear por este cenário</button>
       </div>
 
@@ -152,6 +162,23 @@
       <div class="block">
         <p class="label">Treinos</p>
         <div id="histList" class="hist-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Conquistas (só na versão da dona) -->
+  <section id="conquistas" class="screen" hidden>
+    <div class="sheet">
+      <header class="brand">
+        <button id="conqBack" class="back" aria-label="Voltar"><svg><use href="#i-back"/></svg></button>
+        <h1>Conquistas</h1>
+      </header>
+      <div id="conqRoad" class="road"></div>
+      <div id="conqGrid" class="cgrid"></div>
+      <div id="conqWeek" class="block">
+        <p class="label">Plano desta semana</p>
+        <p class="note">Treinou na rua ou na academia? Marque aqui para a semana contar.</p>
+        <div id="conqRows" class="hist-list"></div>
       </div>
     </div>
   </section>
@@ -252,11 +279,12 @@
         <div><dt id="sPaceLabel">ritmo médio</dt><dd id="sPace"></dd></div>
         <div><dt id="sLapsLabel">voltas</dt><dd id="sLaps"></dd></div>
       </dl>
+      <div id="sConq" class="sconq" hidden></div>
       <div id="sPR" class="pr-note" hidden></div>
       <button id="again" class="primary">Voltar</button>
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=18"></script>
+  <script type="module" src="js/main.js?v=19"></script>
 </body>
 </html>

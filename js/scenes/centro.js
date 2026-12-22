@@ -331,7 +331,7 @@ function ramos(ctx, s) {
   // Praça Ramos de Azevedo com o Theatro Municipal (1911) ao fundo
   placeAt(ctx, theatro2(), s, -56);
   const put = (v, ds, lat) => placeAt(ctx, v.mesh(true), s + ds, lat);
-  for (let i = 0; i < 6; i++) put(lamp(), -32 + i * 13, -37);
+  for (let i = 0; i < 6; i++) put(lamp(), -32 + i * 13, -37).userData.lamp = 0;
   put(tree(46, 6, 3), -44, -22); put(tree(137, 6, 3), 47, -22);
 }
 

@@ -200,6 +200,10 @@ export class Game {
     this.active = false;
   }
 
+  // flores de um trecho andado com o app fora da tela
+  between(a, b) {
+    return this.list.reduce((s, f) => s + (f.d > a && f.d <= b ? f.v : 0), 0);
+  }
   // retoma no meio da rota sem colher o que ficou para trás
   resume(dist, flowers) {
     this.next = this.list.findIndex((f) => f.d > dist);

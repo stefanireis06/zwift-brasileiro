@@ -401,3 +401,44 @@ svg { stroke: currentColor; stroke-width: 1.75; fill: none; stroke-linecap: roun
 .sxp span { font-size: var(--t-14); color: var(--ink-2); }
 .sgame .note { margin-top: 8px; }
 .modal .card { max-height: calc(100dvh - 48px); overflow-y: auto; }
+
+/* ---------- Conquistas ---------- */
+[hidden] { display: none !important; }
+#conquistas .brand h1 { margin-right: auto; }
+#conquistas .sheet { background: rgba(16, 22, 17, 0.94); }
+#extras { margin-top: 24px; }
+#extras .chips { margin-top: 12px; }
+.road { margin-top: 24px; }
+.road-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.road-num { font-size: 72px; font-weight: 300; letter-spacing: -0.05em; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.road-num small { font-size: var(--t-20); color: var(--ink-3); letter-spacing: 0; margin-left: 4px; }
+.road-top p { margin: 0; font-size: var(--t-14); color: var(--ink-2); text-align: right; }
+.road-top b { display: block; font-size: var(--t-16); font-weight: 500; color: var(--ink); }
+.road svg { display: block; width: 100%; margin-top: 16px; overflow: visible; }
+.road .way { fill: none; stroke: var(--line); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.road .gone { fill: none; stroke: var(--ipe); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.road circle { fill: var(--surface-solid); stroke: var(--ink-3); stroke-width: 2; }
+.road circle.on { fill: var(--ipe); stroke: var(--ipe); }
+.road text { stroke: none; fill: var(--ink-2); font: 500 12px/1 var(--sans); }
+/* grade à mostra: a casa fica vazia até a conquista chegar */
+.cgrid { display: grid; grid-template-columns: 1fr 1fr; margin: 32px -24px 0; border-top: 1px solid var(--surface-3); }
+.ccell { padding: 12px 12px 24px; border-bottom: 1px solid var(--surface-3); min-width: 0; }
+.ccell:nth-child(odd) { border-right: 1px solid var(--surface-3); }
+.cimg { aspect-ratio: 4 / 3; border-radius: var(--r-12); overflow: hidden; background: repeating-linear-gradient(135deg, var(--surface-2) 0 1px, transparent 1px 8px); }
+.cimg img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.ccell h2 { margin: 12px 0 0; font-size: var(--t-16); font-weight: 500; line-height: 1.2; }
+.ccell p { margin: 4px 0 0; font-size: var(--t-14); line-height: 1.35; color: var(--ink-2); }
+.ccell .cgift { color: var(--ink); }
+.ccell.on .cgift { color: var(--ipe); }
+.ccell .cprog { margin-top: 8px; font: 500 var(--t-12)/1.3 var(--mono); color: var(--ink-3); }
+.ccell .lvl-track { margin-top: 12px; height: 4px; }
+.wk { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 12px; padding: 8px 12px 8px 16px; min-height: 56px; border-radius: var(--r-16); background: var(--surface-2); }
+.wk span { font-size: var(--t-16); }
+.wk .hist-date { font-size: var(--t-12); }
+.wk small { font-size: var(--t-14); color: var(--ink-3); padding-right: 4px; }
+.sconq { margin-top: 24px; display: grid; gap: 12px; }
+.sconq > div { display: grid; grid-template-columns: 112px 1fr; gap: 16px; align-items: center; padding: 12px; border-radius: var(--r-24); background: var(--surface-2); }
+.sconq > div:not(:has(img)) { grid-template-columns: 1fr; padding: 16px; }
+.sconq img { width: 112px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-12); image-rendering: pixelated; }
+.sconq b { display: block; margin-top: 8px; font-size: var(--t-20); font-weight: 500; line-height: 1.2; }
+.sconq p { margin: 4px 0 0; font-size: var(--t-14); color: var(--ink-2); }
