@@ -13,51 +13,53 @@
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
   <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/app.css?v=23">
+  <link rel="stylesheet" href="css/app.css?v=24">
+  <!-- cada módulo leva o número da versão: nunca mistura arquivo novo com antigo do cache do navegador -->
+  <script type="importmap">{"imports":{"./vendor/three.min.js":"./vendor/three.min.js?v=24","./js/clima.js":"./js/clima.js?v=24","./js/conquistas.js":"./js/conquistas.js?v=24","./js/crowd.js":"./js/crowd.js?v=24","./js/game.js":"./js/game.js?v=24","./js/history.js":"./js/history.js?v=24","./js/look.js":"./js/look.js?v=24","./js/owner.js":"./js/owner.js?v=24","./js/pixel.js":"./js/pixel.js?v=24","./js/plan.js":"./js/plan.js?v=24","./js/profile.js":"./js/profile.js?v=24","./js/race.js":"./js/race.js?v=24","./js/route.js":"./js/route.js?v=24","./js/runner.js":"./js/runner.js?v=24","./js/wakelock.js":"./js/wakelock.js?v=24","./js/workout.js":"./js/workout.js?v=24","./js/scenes/arch.js":"./js/scenes/arch.js?v=24","./js/scenes/aterro.js":"./js/scenes/aterro.js?v=24","./js/scenes/centro.js":"./js/scenes/centro.js?v=24","./js/scenes/common.js":"./js/scenes/common.js?v=24","./js/scenes/corridor.js":"./js/scenes/corridor.js?v=24","./js/scenes/facade.js":"./js/scenes/facade.js?v=24","./js/scenes/graciosa.js":"./js/scenes/graciosa.js?v=24","./js/scenes/ground.js":"./js/scenes/ground.js?v=24","./js/scenes/ibirapuera.js":"./js/scenes/ibirapuera.js?v=24","./js/scenes/index.js":"./js/scenes/index.js?v=24","./js/scenes/ipanema.js":"./js/scenes/ipanema.js?v=24","./js/scenes/lagoa.js":"./js/scenes/lagoa.js?v=24","./js/scenes/marcos.js":"./js/scenes/marcos.js?v=24","./js/scenes/marcos2.js":"./js/scenes/marcos2.js?v=24","./js/scenes/marcos3.js":"./js/scenes/marcos3.js?v=24","./js/scenes/marcos4.js":"./js/scenes/marcos4.js?v=24","./js/scenes/marcos5.js":"./js/scenes/marcos5.js?v=24","./js/scenes/niteroi.js":"./js/scenes/niteroi.js?v=24","./js/scenes/paineiras.js":"./js/scenes/paineiras.js?v=24","./js/scenes/pinheiros.js":"./js/scenes/pinheiros.js?v=24","./js/scenes/plants.js":"./js/scenes/plants.js?v=24","./js/scenes/props.js":"./js/scenes/props.js?v=24","./js/scenes/rastro.js":"./js/scenes/rastro.js?v=24","./js/scenes/salvador.js":"./js/scenes/salvador.js?v=24","./js/scenes/trajeto.js":"./js/scenes/trajeto.js?v=24","./js/scenes/vox.js":"./js/scenes/vox.js?v=24"}}</script>
   <!-- todos os módulos de uma vez, em vez de um puxar o outro -->
-  <link rel="modulepreload" href="js/main.js?v=23">
-  <link rel="modulepreload" href="vendor/three.min.js">
-  <link rel="modulepreload" href="js/clima.js">
-  <link rel="modulepreload" href="js/conquistas.js">
-  <link rel="modulepreload" href="js/crowd.js">
-  <link rel="modulepreload" href="js/game.js">
-  <link rel="modulepreload" href="js/history.js">
-  <link rel="modulepreload" href="js/look.js">
-  <link rel="modulepreload" href="js/owner.js">
-  <link rel="modulepreload" href="js/pixel.js">
-  <link rel="modulepreload" href="js/plan.js">
-  <link rel="modulepreload" href="js/profile.js">
-  <link rel="modulepreload" href="js/race.js">
-  <link rel="modulepreload" href="js/route.js">
-  <link rel="modulepreload" href="js/runner.js">
-  <link rel="modulepreload" href="js/wakelock.js">
-  <link rel="modulepreload" href="js/workout.js">
-  <link rel="modulepreload" href="js/scenes/arch.js">
-  <link rel="modulepreload" href="js/scenes/aterro.js">
-  <link rel="modulepreload" href="js/scenes/centro.js">
-  <link rel="modulepreload" href="js/scenes/common.js">
-  <link rel="modulepreload" href="js/scenes/corridor.js">
-  <link rel="modulepreload" href="js/scenes/facade.js">
-  <link rel="modulepreload" href="js/scenes/graciosa.js">
-  <link rel="modulepreload" href="js/scenes/ground.js">
-  <link rel="modulepreload" href="js/scenes/ibirapuera.js">
-  <link rel="modulepreload" href="js/scenes/index.js">
-  <link rel="modulepreload" href="js/scenes/ipanema.js">
-  <link rel="modulepreload" href="js/scenes/lagoa.js">
-  <link rel="modulepreload" href="js/scenes/marcos.js">
-  <link rel="modulepreload" href="js/scenes/marcos2.js">
-  <link rel="modulepreload" href="js/scenes/marcos3.js">
-  <link rel="modulepreload" href="js/scenes/marcos4.js">
-  <link rel="modulepreload" href="js/scenes/marcos5.js">
-  <link rel="modulepreload" href="js/scenes/niteroi.js">
-  <link rel="modulepreload" href="js/scenes/paineiras.js">
-  <link rel="modulepreload" href="js/scenes/pinheiros.js">
-  <link rel="modulepreload" href="js/scenes/plants.js">
-  <link rel="modulepreload" href="js/scenes/props.js">
-  <link rel="modulepreload" href="js/scenes/rastro.js">
-  <link rel="modulepreload" href="js/scenes/salvador.js">
-  <link rel="modulepreload" href="js/scenes/trajeto.js">
-  <link rel="modulepreload" href="js/scenes/vox.js">
+  <link rel="modulepreload" href="js/main.js?v=24">
+  <link rel="modulepreload" href="vendor/three.min.js?v=24">
+  <link rel="modulepreload" href="js/clima.js?v=24">
+  <link rel="modulepreload" href="js/conquistas.js?v=24">
+  <link rel="modulepreload" href="js/crowd.js?v=24">
+  <link rel="modulepreload" href="js/game.js?v=24">
+  <link rel="modulepreload" href="js/history.js?v=24">
+  <link rel="modulepreload" href="js/look.js?v=24">
+  <link rel="modulepreload" href="js/owner.js?v=24">
+  <link rel="modulepreload" href="js/pixel.js?v=24">
+  <link rel="modulepreload" href="js/plan.js?v=24">
+  <link rel="modulepreload" href="js/profile.js?v=24">
+  <link rel="modulepreload" href="js/race.js?v=24">
+  <link rel="modulepreload" href="js/route.js?v=24">
+  <link rel="modulepreload" href="js/runner.js?v=24">
+  <link rel="modulepreload" href="js/wakelock.js?v=24">
+  <link rel="modulepreload" href="js/workout.js?v=24">
+  <link rel="modulepreload" href="js/scenes/arch.js?v=24">
+  <link rel="modulepreload" href="js/scenes/aterro.js?v=24">
+  <link rel="modulepreload" href="js/scenes/centro.js?v=24">
+  <link rel="modulepreload" href="js/scenes/common.js?v=24">
+  <link rel="modulepreload" href="js/scenes/corridor.js?v=24">
+  <link rel="modulepreload" href="js/scenes/facade.js?v=24">
+  <link rel="modulepreload" href="js/scenes/graciosa.js?v=24">
+  <link rel="modulepreload" href="js/scenes/ground.js?v=24">
+  <link rel="modulepreload" href="js/scenes/ibirapuera.js?v=24">
+  <link rel="modulepreload" href="js/scenes/index.js?v=24">
+  <link rel="modulepreload" href="js/scenes/ipanema.js?v=24">
+  <link rel="modulepreload" href="js/scenes/lagoa.js?v=24">
+  <link rel="modulepreload" href="js/scenes/marcos.js?v=24">
+  <link rel="modulepreload" href="js/scenes/marcos2.js?v=24">
+  <link rel="modulepreload" href="js/scenes/marcos3.js?v=24">
+  <link rel="modulepreload" href="js/scenes/marcos4.js?v=24">
+  <link rel="modulepreload" href="js/scenes/marcos5.js?v=24">
+  <link rel="modulepreload" href="js/scenes/niteroi.js?v=24">
+  <link rel="modulepreload" href="js/scenes/paineiras.js?v=24">
+  <link rel="modulepreload" href="js/scenes/pinheiros.js?v=24">
+  <link rel="modulepreload" href="js/scenes/plants.js?v=24">
+  <link rel="modulepreload" href="js/scenes/props.js?v=24">
+  <link rel="modulepreload" href="js/scenes/rastro.js?v=24">
+  <link rel="modulepreload" href="js/scenes/salvador.js?v=24">
+  <link rel="modulepreload" href="js/scenes/trajeto.js?v=24">
+  <link rel="modulepreload" href="js/scenes/vox.js?v=24">
   <title>Rolê de Casa</title>
 </head>
 <body>
@@ -330,6 +332,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=23"></script>
+  <script type="module" src="js/main.js?v=24"></script>
 </body>
 </html>

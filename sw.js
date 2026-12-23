@@ -1,5 +1,5 @@
 // Guarda o app no aparelho para abrir rápido e funcionar sem internet.
-const VERSION = 'v22';
+const VERSION = 'v23';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/main.js', 'js/profile.js', 'js/history.js',
@@ -18,7 +18,7 @@ self.addEventListener('activate', (e) => {
       .then(() => self.clients.claim())
   );
 });
-// Primeiro o que está no aparelho; a rede só entra para o que faltar. Versão nova = VERSION nova.
+// Primeiro o que está no aparelho; a rede só entra para o que faltar. Versão nova = VERSION nova (e ?v= novo no index.html).
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
