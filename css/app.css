@@ -236,6 +236,7 @@ svg use { pointer-events: none; }
 .stats { grid-area: stats; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
 .stats div { display: flex; flex-direction: column-reverse; gap: 4px; }
 .stats dt { font: 500 var(--t-12)/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+#hGoal { white-space: nowrap; }
 .stats dd { margin: 0; font-size: var(--t-20); font-weight: 400; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 .track { grid-area: track; display: grid; grid-template-columns: 1fr auto; gap: 0 12px; }
 .track .profile { grid-column: 1 / -1; height: 18px; }

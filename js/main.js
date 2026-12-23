@@ -269,8 +269,8 @@ function renderGoal() {
   values.forEach((km) => {
     const c = document.createElement('button');
     c.className = 'chip' + (Number(plan().goalKm) === km ? ' on' : '');
-    c.textContent = `${km}`;
-    c.setAttribute('aria-label', `${km} km`);
+    c.textContent = fmtKm(km);
+    c.setAttribute('aria-label', `${fmtKm(km)} km`);
     c.addEventListener('click', () => {
       plan().goalKm = km;
       renderGoal();

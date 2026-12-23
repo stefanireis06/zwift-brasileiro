@@ -35,7 +35,7 @@ export const PINHEIROS = {
   mode: 'bike',
   lapKm: 42.4,
   hora: 'luzes da noite',
-  goalKm: 20,
+  goalKm: 42.4,
   short: 'idas e voltas',
   meta: 'Pedroso de Morais à Miguel Yunes, 42 km ida e volta',
   shape: [...RUA.slice(1), ...noRio(NORTE, JUNTA).reverse(), ...noRio(NORTE, SUL)],
