@@ -19,7 +19,8 @@ export class Axis {
   constructor(points, length, closed = false, mirror = false) {
     this.flip = mirror ? -1 : 1;
     const raw = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z)), closed, 'centripetal');
-    const k = length / raw.getLength();
+    const k = length ? length / raw.getLength() : 1; // sem comprimento: pontos já em metros, no lugar certo do mapa
+    length = length || raw.getLength();
     this.curve = new THREE.CatmullRomCurve3(raw.points.map((p) => p.clone().multiplyScalar(k)), closed, 'centripetal');
     this.curve.arcLengthDivisions = Math.max(2000, Math.ceil(length / 5));
     this.length = this.curve.getLength();
@@ -157,7 +158,7 @@ export function buildCorridor(scene, spec) {
 }
 
 // Faixa paralela ao eixo: de `from` a `to` metros para o lado.
-function band(axis, b) {
+export function band(axis, b) {
   const step = b.step || 8;
   // faixa pode cobrir só um trecho da rota: b.s = [início, fim] em metros
   const s0 = b.s ? Math.max(0, b.s[0]) : 0, s1 = b.s ? Math.min(axis.length, b.s[1]) : axis.length;
@@ -165,12 +166,12 @@ function band(axis, b) {
   const pos = new Float32Array((n + 1) * 2 * 3);
   const uv = new Float32Array((n + 1) * 2 * 2);
   const idx = [];
-  const a = new THREE.Vector3(), c = new THREE.Vector3();
+  const a = new THREE.Vector3(), c = new THREE.Vector3(), alt = (y, s) => (typeof y === 'function' ? y(s) : y);
   for (let i = 0; i <= n; i++) {
     const s = s0 + (i / n) * (s1 - s0);
     axis.at(s, b.from, a);
     axis.at(s, b.to, c);
-    pos.set([a.x, b.y ?? 0, a.z, c.x, b.yTo ?? b.y ?? 0, c.z], i * 6); // yTo: borda externa em outra altura (encosta)
+    pos.set([a.x, alt(b.y, s) ?? 0, a.z, c.x, alt(b.yTo ?? b.y, s) ?? 0, c.z], i * 6); // yTo: borda externa em outra altura (encosta)
     const v = s / (b.repeat || 10);
     const u1 = b.repeatX ? (b.to - b.from) / b.repeatX : 1;
     if (b.swapUV) uv.set([v, 0, v, u1], i * 4);
@@ -187,7 +188,7 @@ function band(axis, b) {
   g.computeVertexNormals();
   // chão e asfalto ganham uma granulação suave (sem textura própria, perto do nível da via)
   // visual 16-bit: chão liso (a granulação virava ilhas de cor no pixel); só com grain: true
-  const grainy = !b.material && !b.map && !b.emissive && !b.transparent && Math.abs(b.y ?? 0) < 0.2 && b.grain === true;
+  const grainy = !b.material && !b.map && !b.emissive && !b.transparent && Math.abs(+b.y || 0) < 0.2 && b.grain === true;
   if (grainy) {
     const w = Math.abs(b.to - b.from) / 6;
     for (let i = 0; i <= n; i++) {
@@ -220,9 +221,9 @@ function band(axis, b) {
 // place chama add(parte, dLat, y, dS, sx, sy, sz, rotY, cor) para cada peça.
 // Evita pôr prédio em cima da rota: em curvas fechadas e onde a rota passa perto de si mesma.
 // O raio (clearance) é menor que o recuo do prédio, então trechos retos não são afetados. Amostras do eixo a cada 10 m num grid de 40 m.
-function nearOtherLeg(axis) {
+export function nearOtherLeg(...axes) {
   const cell = 40, grid = new Map(), p = new THREE.Vector3();
-  for (let s = 0; s < axis.length; s += 10) {
+  for (const axis of axes) for (let s = 0; s < axis.length; s += 10) {
     axis.at(s, 0, p);
     const k = `${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`;
     if (!grid.has(k)) grid.set(k, []);
@@ -239,7 +240,7 @@ function nearOtherLeg(axis) {
   };
 }
 
-function makeStream(group, axis, prop, seed, near, open = []) {
+export function makeStream(group, axis, prop, seed, near, open = []) {
   // cada peça pode ter uma versão simples (far) para o que está longe
   const mk = (p, near) => {
     const m = new THREE.InstancedMesh(p.geo, p.mat, p.cap);
@@ -258,16 +259,17 @@ function makeStream(group, axis, prop, seed, near, open = []) {
   const sides = prop.sides || [-1, 1];
   const every = prop.every;
   return {
-    fill(s0, s1, sMe = s0) {
+    fill(s0, s1, sMe = s0, dir = 1) { // dir -1: quem anda vai no sentido contrário do eixo
       const counts = meshes.map(() => 0);
       const i0 = Math.max(0, Math.floor(s0 / every));
       const i1 = Math.min(Math.floor(axis.length / every), Math.ceil(s1 / every));
-      for (let i = i0; i <= i1; i++) {
+      for (let j = i0; j <= i1; j++) {
+        const i = dir > 0 ? j : i0 + i1 - j;
         for (const side of sides) {
           const r = mulberry32(seed * 977 + i * 131 + (side > 0 ? 17 : 3) + (prop.salt || 0));
           if (r() > (prop.prob ?? 1)) continue;
           const s = i * every + (prop.jitter ?? 0.5) * every * r();
-          const dsMe = s - sMe, reach = (prop.reach || 110) * QUALITY.reach;
+          const dsMe = (s - sMe) * dir, reach = (prop.reach || 110) * QUALITY.reach;
           const isNear = dsMe > -(prop.reachBack || 45) && dsMe < reach;
           if (prop.skip && prop.skip(s, side)) continue;
           const lat0 = side * (prop.offset[0] + r() * (prop.offset[1] - prop.offset[0]));

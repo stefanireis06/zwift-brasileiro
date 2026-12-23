@@ -270,7 +270,7 @@ export class Race {
     for (let k = 1; k * 1000 < goalM - 60; k++) this.kmSign(this.frame(k * 1000), k);
     const r = world.race;
     // retorno: só quando a meta passa da ponta da ida
-    if (r && !r.closed && goalM > r.oneWay - 20) this.turnaround(r);
+    if (r && !r.closed) for (const L of r.turns || [r.oneWay]) if (goalM > L - 20) this.turnaround(L);
     this.group.traverse((o) => {
       if (o.isMesh && !o.userData.decal) o.castShadow = true;
       if (o.isMesh) o.receiveShadow = true;
@@ -450,8 +450,8 @@ export class Race {
     this.group.add(g);
   }
 
-  turnaround(r) {
-    const axis = this.world.axis, L = r.oneWay;
+  turnaround(L) {
+    const axis = this.world.axis;
     const cone = new THREE.ConeGeometry(0.22, 0.7, 10).translate(0, 0.35, 0);
     const cones = new THREE.InstancedMesh(cone, lam({ color: '#ef7a2e' }), 14);
     const p = new THREE.Vector3();

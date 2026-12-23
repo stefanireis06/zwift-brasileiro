@@ -15,3 +15,7 @@ Simulador pessoal de corrida e bike indoor com cenários brasileiros em 3D, feit
 - `js/pixel.js`: visual 16-bit (imagem pequena ampliada, paleta, traço perto, placas nítidas por cima)
 - `js/wakelock.js`: mantém a tela ligada
 - `sw.js`: cache para abrir offline
+
+## Créditos
+
+A posição das pontes, estações e parques da Ciclovia do Rio Pinheiros vem do [OpenStreetMap](https://www.openstreetmap.org/copyright), © colaboradores do OpenStreetMap (ODbL).
