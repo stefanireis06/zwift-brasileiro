@@ -1,8 +1,9 @@
 import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
 import { CASAS, PREDIOS_ORLA, igreja } from './marcos2.js';
-import { buildings, palms, lamps, street, umbrellas, shrubs, placeAt, box, mound, cristo } from './props.js';
+import { buildings, palms, lamps, street, umbrellas, shrubs, placeAt, box, mound } from './props.js';
 import { mat, bx } from './arch.js';
+import { morroCristo } from './marcos4.js';
 import { forte, casaIemanja as casaVox, tree, casa, pronto } from './marcos3.js';
 
 // Orla de Salvador: do Porto da Barra, contornando o Farol, pela Av. Oceânica até o Rio Vermelho (5,5 km)
@@ -71,10 +72,7 @@ function spec() {
         placeAt(ctx, pronto(forte({ r: 34, h: 7, farol: true })), s, -52);
       } },
       { name: 'Cristo da Barra', s: 1400, build: (ctx, s) => {
-        const hill = mound(38, 14, '#6f9a52', 2, 0.9);
-        placeAt(ctx, hill, s, -46, -0.5);
-        const c = cristo(0.32);
-        placeAt(ctx, c, s, -46, 12.5);
+        placeAt(ctx, morroCristo(), s, -40);
       } },
       { name: 'Pedras de Ondina', s: 2900, build: (ctx, s) => {
         for (const [ds, lat, r, h] of [[-20, -70, 14, 7], [10, -88, 20, 9], [40, -66, 10, 5], [70, -95, 16, 8]]) {

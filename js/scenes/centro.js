@@ -5,6 +5,7 @@ import { facadeMat } from './facade.js';
 import { buildings, trees, lamps, street, pieces, placeAt, box, M } from './props.js';
 import { ecletico, deco, moderno, tree, lamp, cafe, bench, stall, theatro2 } from './vox.js';
 import { se, patio, farol, martinelli, saoBento, luz, pinacoteca, direito, barBrahma as bar, telhado } from './marcos.js';
+import { italia } from './marcos4.js';
 import { mat, bx, windowRow, balustrade, column, pediment, hipRoof, gableRoof, tileMat } from './arch.js';
 
 // Centro de São Paulo ("Vale do Anhangabaú via Avenida São João"):
@@ -335,26 +336,6 @@ function ramos(ctx, s) {
   put(tree(46, 6, 3), -44, -22); put(tree(137, 6, 3), 47, -22);
 }
 
-function italia() {
-  // Edifício Itália: torre de planta curva, 165 m, com o terraço escuro no topo e galeria na base
-  const g = new THREE.Group();
-  const shape = new THREE.Shape();
-  shape.moveTo(-20, -12);
-  shape.lineTo(20, -12);
-  shape.quadraticCurveTo(28, 0, 20, 12);
-  shape.lineTo(-20, 12);
-  shape.quadraticCurveTo(-28, 0, -20, -12);
-  const ext = (h) => new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 10 }).rotateX(-Math.PI / 2);
-  const body = new THREE.Mesh(ext(160), facadeMat('#b3bcbe', { style: 'grid', cellW: 2.2, cellH: 3.2 }));
-  const top = new THREE.Mesh(ext(4), lambert('#3e4a50', { emissive: '#1a2228', emissiveIntensity: 0.3 }));
-  top.position.y = 160;
-  const crown = new THREE.Mesh(ext(1.5), lambert('#d9dcd8'));
-  crown.position.y = 164;
-  const base = box(70, 12, 46, facadeMat('#cfc8b8', { style: 'band', cellW: 4, cellH: 4 }), 0, 0, 0);
-  g.add(base, body, top, crown);
-  return g;
-}
-
 function copan() {
   // Copan (Niemeyer, 1966): fachada em S com brises horizontais brancos contínuos em todos os 38 andares,
   // térreo de galeria comercial com vidro escuro e a cobertura com casas de máquinas.
@@ -473,7 +454,7 @@ function galeria() {
   x.font = 'bold 58px Geist, sans-serif';
   x.textAlign = 'center';
   x.textBaseline = 'middle';
-  x.fillText('GALERIA DO ROCK', 256, 50);
+  x.fillText('GALERIA DO ROCK', 256, 50, 440);
   const tex = textTex(new THREE.CanvasTexture(cv));
   tex.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6), new THREE.MeshBasicMaterial({ map: tex }));

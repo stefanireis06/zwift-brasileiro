@@ -1465,6 +1465,8 @@ function frame(now) {
   if (state !== 'setup' && !tour) {
     const onPace = !workout || workout.offset >= 0;
     const ev = game.update(now / 1000, rawDt, runnerDist, onPace);
+    // quando a câmera vira para um marco, o pórtico do km se recolhe para não tapar a vista
+    game.gates[0].scale.y = Math.max(0.001, 1 - arrival.k * 1.4);
     if (ev.length) handleGame(ev);
     if (hudGameOn !== onPace) {
       hudGameOn = onPace;

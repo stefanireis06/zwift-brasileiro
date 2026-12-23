@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three.min.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
 import { forest, shrubs, verge, people, placeAt, box, mound, M, longe } from './props.js';
 import { mirante } from './marcos2.js';
+import { serraCamadas } from './marcos4.js';
 import { portalSerra, recanto } from './marcos3.js';
 
 // Estrada da Graciosa (PR-410): calçamento de pedra no meio da Mata Atlântica da Serra do Mar,
@@ -59,6 +60,8 @@ function spec() {
       } },
       { name: 'Mirante da Serra do Mar', at: [-60, 34], s: 2600, build: (ctx, s) => {
         placeAt(ctx, mirante({ W: 16, D: 8 }).mesh(true), s, -11).rotation.y += Math.PI;
+        ctx.serra = placeAt(ctx, serraCamadas(), s, -11);
+        ctx.serra.rotation.y += Math.PI;
       } },
       { name: 'Recanto Grota Funda', s: 5200, build: parada('#e9d6b4', 'RECANTO GROTA FUNDA', 180) },
       { name: 'Recanto Mãe Catira', s: 8100, build: parada('#d9e0c8', 'RECANTO MÃE CATIRA', 184) },
@@ -84,6 +87,7 @@ function spec() {
       for (let i = 0; i < 16; i++) {
         const s = i * 1000 + 300;
         const side = i % 2 ? 1 : -1;
+        if (i === 2) continue; // aqui a vista é a do mirante
         const h = 380 + ((i * 97) % 5) * 90;
         const m = longe(mound(h * 1.4, h, i % 3 ? '#3a5a33' : '#46663a', 3, 0.8), '#c4dce0', 0.42);
         m.position.copy(ctx.axis.at(Math.min(15000, s), side * (900 + ((i * 53) % 4) * 250))).setY(-20);
@@ -99,6 +103,10 @@ function spec() {
       const mar = longe(mound(900, 1100, '#3c5c35', 3, 0.8), '#c4dce0', 0.55);
       mar.position.copy(ctx.axis.at(15000, 300)).add(new THREE.Vector3(Math.sin(a) * 2600, -20, Math.cos(a) * 2600));
       ctx.group.add(...peaks, mar);
+      ctx.serra.visible = false;
+    },
+    update(t, ctx, s) {
+      ctx.serra.visible = s > 2380 && s < 2720;
     },
   };
 }

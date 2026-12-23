@@ -3,6 +3,7 @@ import { textTex } from '../pixel.js';
 import { buildCorridor, lambert } from './corridor.js';
 import { buildings, trees, palms, lamps, people, umbrellas, verge, shrubs, street, placeAt, box, mound, cristo } from './props.js';
 import { PREDIOS_ORLA, PREDIOS_BAIXOS, CASAS_BAIRRO, igreja } from './marcos2.js';
+import { mac, bocaTunel } from './marcos4.js';
 
 // Niterói ao pôr do sol,: de Icaraí, pela Estrada Fróes, São Francisco
 // e Charitas, pelo túnel Charitas–Cafubá e pela avenida de Piratininga até o Tibau (≈9,9 km) e volta.
@@ -113,12 +114,9 @@ function spec() {
     landmarks: [
       { name: 'Praia de Icaraí', s: 80, build: () => {} },
       { name: 'Pedra de Itapuca', s: 170, build: (ctx, s) => placeAt(ctx, itapuca(), s, -52, -0.2) },
-      { name: 'MAC Niterói', s: 250, build: (ctx) => {
-        // Museu de Arte Contemporânea (Niemeyer, 1996): o disco sobre o espelho d'água, no Mirante da Boa Viagem
-        const g = mac();
-        g.position.set(-973, 0, 414);
-        g.rotation.y = 0.6;
-        ctx.group.add(g);
+      { name: 'MAC Niterói', fact: 'Oscar Niemeyer, 1996', s: 460, build: (ctx, s) => {
+        // de verdade fica a 1 km daqui, no Mirante da Boa Viagem: chega perto da rota para dar para ver
+        placeAt(ctx, mac(), s, -92).rotation.y += 0.35;
       } },
       { name: 'Estrada Fróes', s: 1400, build: () => {} },
       { name: 'Praia de São Francisco', s: 2720, build: (ctx, s) => {
@@ -279,18 +277,8 @@ function tunnel(ctx) {
   }
   lamp.count = k;
   ctx.group.add(lamp);
-  // portais: moldura de concreto com o nome
-  for (const [s, flip] of [[TUNNEL[0], 0], [TUNNEL[1], Math.PI]]) {
-    const pg = new THREE.Group();
-    const conc = lambert('#d8d0c2');
-    pg.add(box(2, H + ARCH + 3, 2.4, conc, -W - 1, 0), box(2, H + ARCH + 3, 2.4, conc, W + 1, 0), box(2 * W + 4, 2.4, 2.4, conc, 0, H + ARCH + 0.6));
-    pg.add(box(40, 26, 2, lambert('#566a44'), -W - 21, 0), box(40, 26, 2, lambert('#566a44'), W + 21, 0), box(2 * W + 4, 18, 2, lambert('#566a44'), 0, H + ARCH + 3));
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.2), new THREE.MeshBasicMaterial({ map: signTexture('TÚNEL CHARITAS–CAFUBÁ', '#2a3440') }));
-    sign.position.set(0, H + ARCH + 1.8, 1.25);
-    pg.add(sign);
-    placeAt(ctx, pg, s, 0);
-    pg.rotation.y += flip;
-  }
+  // bocas: arcos de concreto com o nome, virados para quem chega
+  for (const [s, flip, lado] of [[TUNNEL[0], Math.PI / 2, 1], [TUNNEL[1], -Math.PI / 2, -1]]) placeAt(ctx, bocaTunel('TÚNEL CHARITAS–CAFUBÁ', lado), s, 0).rotation.y += flip;
 }
 
 // ---------- Marcos ----------
@@ -312,32 +300,6 @@ function signTexture(text, bg) {
   const t = textTex(new THREE.CanvasTexture(cv));
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
-}
-
-// MAC: copa em disco que se abre para cima, sobre um cilindro, no meio de um espelho d'água, e a rampa vermelha
-function mac() {
-  const g = new THREE.Group();
-  const white = lambert('#f4f1ea', { fog: false }), glass = lambert('#3a3a4a', { emissive: '#ffb070', emissiveIntensity: 0.35, fog: false });
-  const rock = mound(70, 22, '#6a6250', 2, 0.8);
-  g.add(rock);
-  const pool = new THREE.Mesh(new THREE.CylinderGeometry(26, 26, 0.6, 32), lambert('#8a86c0', { emissive: '#e08a5a', emissiveIntensity: 0.4, fog: false }));
-  pool.position.y = 22;
-  g.add(pool);
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 9, 20), white);
-  stem.position.y = 26;
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(25, 9, 9, 32), white);
-  cup.position.y = 35;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(25.2, 22, 3, 32, 1, true), glass);
-  band.position.y = 37.5;
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(24, 25, 1.4, 32), white);
-  roof.position.y = 40;
-  g.add(stem, cup, band, roof);
-  // rampa vermelha em curva até a entrada
-  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(60, 22, 10), new THREE.Vector3(45, 26, 30), new THREE.Vector3(20, 30, 32), new THREE.Vector3(8, 34, 18)]);
-  const ramp = new THREE.Mesh(new THREE.TubeGeometry(curve, 30, 1.6, 4, false), lambert('#c8322a', { fog: false }));
-  ramp.scale.y = 1;
-  g.add(ramp);
-  return g;
 }
 
 function itapuca() {
