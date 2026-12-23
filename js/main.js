@@ -30,6 +30,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.debug.checkShaderErrors = SHOW_STATS; // conferir cada shader trava a abertura; só nos testes
 installLook();
 renderer.toneMapping = THREE.CustomToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -118,7 +119,7 @@ function loadScene(sc) {
   // novidades liberadas pelas conquistas (só na versão da dona)
   const on = owner ? conq.active(sc.id) : { clima: null, ipe: false, feira: false };
   const key = JSON.stringify(on);
-  if (current && current.id === sc.id && key === climaKey) return;
+  if (world && current && current.id === sc.id && key === climaKey) return;
   climaKey = key;
   Object.assign(CLIMA, on);
   for (const o of worldObjs) {
@@ -143,6 +144,17 @@ function loadScene(sc) {
   crowd.reset(world, sc);
   camPos.set(0, 0, 0);
   pixel.markSharp(scene);
+  prepare();
+}
+
+// Os shaders são compilados em segundo plano: o painel já responde enquanto o 3D fica pronto.
+let ready = false, prepId = 0;
+function prepare() {
+  const id = ++prepId;
+  ready = false;
+  const done = () => { if (id === prepId) ready = true; };
+  setTimeout(done, 6000); // se o aparelho não avisar que terminou, desenha assim mesmo
+  pixel.compile(scene, camera).then(done, done);
 }
 
 const scenesFor = (m) => SCENES.filter((s) => s.mode === m);
@@ -509,7 +521,8 @@ function renderSetup() {
   renderConqCard();
   renderWeek();
   renderPlan();
-  loadScene(pickScene());
+  if (world) loadScene(pickScene());
+  else current = pickScene(); // na abertura o painel aparece antes do 3D (ver o fim do arquivo)
   runner.setMode(mode());
   renderModeTabs();
   renderScenes();
@@ -1389,9 +1402,10 @@ if (SHOW_STATS) {
 }
 window.__stats = { fps: 0 };
 
+let shown = false;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (document.visibilityState === 'hidden' || !world) {
+  if (document.visibilityState === 'hidden' || !world || (!ready && state === 'setup')) {
     last = now;
     return;
   }
@@ -1479,6 +1493,10 @@ function frame(now) {
   world.update(now / 1000, runnerDist);
   renderer.info.reset();
   pixel.render(scene, camera);
+  if (!shown) {
+    shown = true;
+    canvas.classList.add('on');
+  }
 
   if (state !== 'setup' && !tour) {
     saveAcc += rawDt;
@@ -1531,13 +1549,20 @@ function showOwner(data) {
 }
 showOwner(null);
 renderSetup();
-requestAnimationFrame(frame);
 offerOpen();
-unlock().then((data) => {
+const unlocked = unlock().then((data) => {
   if (!data) return;
   showOwner(data);
   if (state === 'setup') renderSetup();
 });
+// Primeiro o painel na tela, depois o cenário. Espera um instante pelo plano da dona, para não montar duas vezes.
+const firstScene = () => { if (!world) loadScene(current); };
+document.addEventListener('click', firstScene, { capture: true, once: true }); // tocou antes de o 3D chegar: monta já
+requestAnimationFrame(() => setTimeout(async () => {
+  await Promise.race([unlocked.catch(() => {}), new Promise((ok) => setTimeout(ok, 800))]);
+  firstScene();
+  requestAnimationFrame(frame);
+}));
 $('codeOpen').addEventListener('click', () => {
   $('codeForm').hidden = !$('codeForm').hidden;
   if (!$('codeForm').hidden) $('code').focus();
@@ -1565,6 +1590,14 @@ if (SHOW_STATS) {
 }
 
 // ---------- Offline ----------
+// O app abre pelo que está guardado no aparelho. Se sair versão nova, ela é baixada por trás e entra
+// sozinha se a pessoa ainda não mexeu em nada; senão, na próxima abertura.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const sw = navigator.serviceWorker, had = !!sw.controller;
+  let touched = false;
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => (touched = true), { capture: true, once: true });
+  sw.addEventListener('controllerchange', () => { if (had && !touched && state === 'setup') location.reload(); });
+  const reg = () => sw.register('sw.js').catch(() => {});
+  if (had) reg();
+  else setTimeout(reg, 6000); // na primeira visita, não disputa a internet com a abertura
 }

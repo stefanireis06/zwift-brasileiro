@@ -1,5 +1,5 @@
 // Guarda o app no aparelho para abrir rápido e funcionar sem internet.
-const VERSION = 'v21';
+const VERSION = 'v22';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/main.js', 'js/profile.js', 'js/history.js',
@@ -9,7 +9,8 @@ const FILES = [
   'media/keepawake.mp4', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' pega os arquivos novos de verdade, e não os que o navegador guardou há pouco
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(
@@ -17,16 +18,19 @@ self.addEventListener('activate', (e) => {
       .then(() => self.clients.claim())
   );
 });
-// Rede primeiro (pega atualizações), cache se estiver offline.
+// Primeiro o que está no aparelho; a rede só entra para o que faltar. Versão nova = VERSION nova.
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  // vídeo pedido em pedaços: rede primeiro (o Safari não aceita o arquivo inteiro do cache)
+  if (req.headers.has('range')) return e.respondWith(fetch(req).catch(() => caches.match(req, { ignoreSearch: true })));
   e.respondWith(
-    fetch(e.request)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(VERSION).then((c) => c.put(e.request, copy));
-        return res;
-      })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }))
+    caches.open(VERSION).then(async (c) => {
+      const hit = await c.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.status === 200) c.put(req, res.clone());
+      return res;
+    })
   );
 });
