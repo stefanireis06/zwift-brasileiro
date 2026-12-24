@@ -52,6 +52,10 @@ export function deleteWorkout(id) {
   saveHistory(loadHistory().filter((r) => r.id !== id));
 }
 
+export function restoreWorkout(entry) {
+  saveHistory([...loadHistory(), entry]);
+}
+
 // Soma dos últimos 7 dias
 export function weekTotals(list, mode, now = Date.now()) {
   const from = now - 7 * 864e5;

@@ -13,55 +13,56 @@
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
   <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/app.css?v=26">
+  <link rel="stylesheet" href="css/app.css?v=27">
   <!-- cada módulo leva o número da versão: nunca mistura arquivo novo com antigo do cache do navegador -->
-  <script type="importmap">{"imports":{"./vendor/three.min.js":"./vendor/three.min.js?v=26","./js/clima.js":"./js/clima.js?v=26","./js/conquistas.js":"./js/conquistas.js?v=26","./js/crowd.js":"./js/crowd.js?v=26","./js/game.js":"./js/game.js?v=26","./js/history.js":"./js/history.js?v=26","./js/look.js":"./js/look.js?v=26","./js/owner.js":"./js/owner.js?v=26","./js/pixel.js":"./js/pixel.js?v=26","./js/plan.js":"./js/plan.js?v=26","./js/profile.js":"./js/profile.js?v=26","./js/race.js":"./js/race.js?v=26","./js/route.js":"./js/route.js?v=26","./js/runner.js":"./js/runner.js?v=26","./js/wakelock.js":"./js/wakelock.js?v=26","./js/workout.js":"./js/workout.js?v=26","./js/scenes/arch.js":"./js/scenes/arch.js?v=26","./js/scenes/aterro.js":"./js/scenes/aterro.js?v=26","./js/scenes/centro.js":"./js/scenes/centro.js?v=26","./js/scenes/common.js":"./js/scenes/common.js?v=26","./js/scenes/corridor.js":"./js/scenes/corridor.js?v=26","./js/scenes/facade.js":"./js/scenes/facade.js?v=26","./js/scenes/graciosa.js":"./js/scenes/graciosa.js?v=26","./js/scenes/ground.js":"./js/scenes/ground.js?v=26","./js/scenes/ibirapuera.js":"./js/scenes/ibirapuera.js?v=26","./js/scenes/index.js":"./js/scenes/index.js?v=26","./js/scenes/ipanema.js":"./js/scenes/ipanema.js?v=26","./js/scenes/lagoa.js":"./js/scenes/lagoa.js?v=26","./js/scenes/marcos.js":"./js/scenes/marcos.js?v=26","./js/scenes/marcos2.js":"./js/scenes/marcos2.js?v=26","./js/scenes/marcos3.js":"./js/scenes/marcos3.js?v=26","./js/scenes/marcos4.js":"./js/scenes/marcos4.js?v=26","./js/scenes/marcos5.js":"./js/scenes/marcos5.js?v=26","./js/scenes/niteroi.js":"./js/scenes/niteroi.js?v=26","./js/scenes/niteroi-mapa.js":"./js/scenes/niteroi-mapa.js?v=26","./js/scenes/tracados.js":"./js/scenes/tracados.js?v=26","./js/scenes/paineiras.js":"./js/scenes/paineiras.js?v=26","./js/scenes/pinheiros.js":"./js/scenes/pinheiros.js?v=26","./js/scenes/plants.js":"./js/scenes/plants.js?v=26","./js/scenes/props.js":"./js/scenes/props.js?v=26","./js/scenes/rastro.js":"./js/scenes/rastro.js?v=26","./js/scenes/salvador.js":"./js/scenes/salvador.js?v=26","./js/scenes/trajeto.js":"./js/scenes/trajeto.js?v=26","./js/scenes/vox.js":"./js/scenes/vox.js?v=26"}}</script>
+  <script type="importmap">{"imports":{"./vendor/three.min.js":"./vendor/three.min.js?v=27","./js/clima.js":"./js/clima.js?v=27","./js/conquistas.js":"./js/conquistas.js?v=27","./js/crowd.js":"./js/crowd.js?v=27","./js/game.js":"./js/game.js?v=27","./js/history.js":"./js/history.js?v=27","./js/look.js":"./js/look.js?v=27","./js/owner.js":"./js/owner.js?v=27","./js/pixel.js":"./js/pixel.js?v=27","./js/plan.js":"./js/plan.js?v=27","./js/profile.js":"./js/profile.js?v=27","./js/race.js":"./js/race.js?v=27","./js/rola.js":"./js/rola.js?v=27","./js/route.js":"./js/route.js?v=27","./js/runner.js":"./js/runner.js?v=27","./js/wakelock.js":"./js/wakelock.js?v=27","./js/workout.js":"./js/workout.js?v=27","./js/scenes/arch.js":"./js/scenes/arch.js?v=27","./js/scenes/aterro.js":"./js/scenes/aterro.js?v=27","./js/scenes/centro.js":"./js/scenes/centro.js?v=27","./js/scenes/common.js":"./js/scenes/common.js?v=27","./js/scenes/corridor.js":"./js/scenes/corridor.js?v=27","./js/scenes/facade.js":"./js/scenes/facade.js?v=27","./js/scenes/graciosa.js":"./js/scenes/graciosa.js?v=27","./js/scenes/ground.js":"./js/scenes/ground.js?v=27","./js/scenes/ibirapuera.js":"./js/scenes/ibirapuera.js?v=27","./js/scenes/index.js":"./js/scenes/index.js?v=27","./js/scenes/ipanema.js":"./js/scenes/ipanema.js?v=27","./js/scenes/lagoa.js":"./js/scenes/lagoa.js?v=27","./js/scenes/marcos.js":"./js/scenes/marcos.js?v=27","./js/scenes/marcos2.js":"./js/scenes/marcos2.js?v=27","./js/scenes/marcos3.js":"./js/scenes/marcos3.js?v=27","./js/scenes/marcos4.js":"./js/scenes/marcos4.js?v=27","./js/scenes/marcos5.js":"./js/scenes/marcos5.js?v=27","./js/scenes/niteroi.js":"./js/scenes/niteroi.js?v=27","./js/scenes/niteroi-mapa.js":"./js/scenes/niteroi-mapa.js?v=27","./js/scenes/tracados.js":"./js/scenes/tracados.js?v=27","./js/scenes/paineiras.js":"./js/scenes/paineiras.js?v=27","./js/scenes/pinheiros.js":"./js/scenes/pinheiros.js?v=27","./js/scenes/plants.js":"./js/scenes/plants.js?v=27","./js/scenes/props.js":"./js/scenes/props.js?v=27","./js/scenes/rastro.js":"./js/scenes/rastro.js?v=27","./js/scenes/salvador.js":"./js/scenes/salvador.js?v=27","./js/scenes/trajeto.js":"./js/scenes/trajeto.js?v=27","./js/scenes/vox.js":"./js/scenes/vox.js?v=27"}}</script>
   <!-- todos os módulos de uma vez, em vez de um puxar o outro -->
-  <link rel="modulepreload" href="js/main.js?v=26">
-  <link rel="modulepreload" href="vendor/three.min.js?v=26">
-  <link rel="modulepreload" href="js/clima.js?v=26">
-  <link rel="modulepreload" href="js/conquistas.js?v=26">
-  <link rel="modulepreload" href="js/crowd.js?v=26">
-  <link rel="modulepreload" href="js/game.js?v=26">
-  <link rel="modulepreload" href="js/history.js?v=26">
-  <link rel="modulepreload" href="js/look.js?v=26">
-  <link rel="modulepreload" href="js/owner.js?v=26">
-  <link rel="modulepreload" href="js/pixel.js?v=26">
-  <link rel="modulepreload" href="js/plan.js?v=26">
-  <link rel="modulepreload" href="js/profile.js?v=26">
-  <link rel="modulepreload" href="js/race.js?v=26">
-  <link rel="modulepreload" href="js/route.js?v=26">
-  <link rel="modulepreload" href="js/runner.js?v=26">
-  <link rel="modulepreload" href="js/wakelock.js?v=26">
-  <link rel="modulepreload" href="js/workout.js?v=26">
-  <link rel="modulepreload" href="js/scenes/arch.js?v=26">
-  <link rel="modulepreload" href="js/scenes/aterro.js?v=26">
-  <link rel="modulepreload" href="js/scenes/centro.js?v=26">
-  <link rel="modulepreload" href="js/scenes/common.js?v=26">
-  <link rel="modulepreload" href="js/scenes/corridor.js?v=26">
-  <link rel="modulepreload" href="js/scenes/facade.js?v=26">
-  <link rel="modulepreload" href="js/scenes/graciosa.js?v=26">
-  <link rel="modulepreload" href="js/scenes/ground.js?v=26">
-  <link rel="modulepreload" href="js/scenes/ibirapuera.js?v=26">
-  <link rel="modulepreload" href="js/scenes/index.js?v=26">
-  <link rel="modulepreload" href="js/scenes/ipanema.js?v=26">
-  <link rel="modulepreload" href="js/scenes/lagoa.js?v=26">
-  <link rel="modulepreload" href="js/scenes/marcos.js?v=26">
-  <link rel="modulepreload" href="js/scenes/marcos2.js?v=26">
-  <link rel="modulepreload" href="js/scenes/marcos3.js?v=26">
-  <link rel="modulepreload" href="js/scenes/marcos4.js?v=26">
-  <link rel="modulepreload" href="js/scenes/marcos5.js?v=26">
-  <link rel="modulepreload" href="js/scenes/niteroi.js?v=26">
-  <link rel="modulepreload" href="js/scenes/niteroi-mapa.js?v=26">
-  <link rel="modulepreload" href="js/scenes/tracados.js?v=26">
-  <link rel="modulepreload" href="js/scenes/paineiras.js?v=26">
-  <link rel="modulepreload" href="js/scenes/pinheiros.js?v=26">
-  <link rel="modulepreload" href="js/scenes/plants.js?v=26">
-  <link rel="modulepreload" href="js/scenes/props.js?v=26">
-  <link rel="modulepreload" href="js/scenes/rastro.js?v=26">
-  <link rel="modulepreload" href="js/scenes/salvador.js?v=26">
-  <link rel="modulepreload" href="js/scenes/trajeto.js?v=26">
-  <link rel="modulepreload" href="js/scenes/vox.js?v=26">
+  <link rel="modulepreload" href="js/main.js?v=27">
+  <link rel="modulepreload" href="vendor/three.min.js?v=27">
+  <link rel="modulepreload" href="js/clima.js?v=27">
+  <link rel="modulepreload" href="js/conquistas.js?v=27">
+  <link rel="modulepreload" href="js/crowd.js?v=27">
+  <link rel="modulepreload" href="js/game.js?v=27">
+  <link rel="modulepreload" href="js/history.js?v=27">
+  <link rel="modulepreload" href="js/look.js?v=27">
+  <link rel="modulepreload" href="js/owner.js?v=27">
+  <link rel="modulepreload" href="js/pixel.js?v=27">
+  <link rel="modulepreload" href="js/plan.js?v=27">
+  <link rel="modulepreload" href="js/profile.js?v=27">
+  <link rel="modulepreload" href="js/race.js?v=27">
+  <link rel="modulepreload" href="js/rola.js?v=27">
+  <link rel="modulepreload" href="js/route.js?v=27">
+  <link rel="modulepreload" href="js/runner.js?v=27">
+  <link rel="modulepreload" href="js/wakelock.js?v=27">
+  <link rel="modulepreload" href="js/workout.js?v=27">
+  <link rel="modulepreload" href="js/scenes/arch.js?v=27">
+  <link rel="modulepreload" href="js/scenes/aterro.js?v=27">
+  <link rel="modulepreload" href="js/scenes/centro.js?v=27">
+  <link rel="modulepreload" href="js/scenes/common.js?v=27">
+  <link rel="modulepreload" href="js/scenes/corridor.js?v=27">
+  <link rel="modulepreload" href="js/scenes/facade.js?v=27">
+  <link rel="modulepreload" href="js/scenes/graciosa.js?v=27">
+  <link rel="modulepreload" href="js/scenes/ground.js?v=27">
+  <link rel="modulepreload" href="js/scenes/ibirapuera.js?v=27">
+  <link rel="modulepreload" href="js/scenes/index.js?v=27">
+  <link rel="modulepreload" href="js/scenes/ipanema.js?v=27">
+  <link rel="modulepreload" href="js/scenes/lagoa.js?v=27">
+  <link rel="modulepreload" href="js/scenes/marcos.js?v=27">
+  <link rel="modulepreload" href="js/scenes/marcos2.js?v=27">
+  <link rel="modulepreload" href="js/scenes/marcos3.js?v=27">
+  <link rel="modulepreload" href="js/scenes/marcos4.js?v=27">
+  <link rel="modulepreload" href="js/scenes/marcos5.js?v=27">
+  <link rel="modulepreload" href="js/scenes/niteroi.js?v=27">
+  <link rel="modulepreload" href="js/scenes/niteroi-mapa.js?v=27">
+  <link rel="modulepreload" href="js/scenes/tracados.js?v=27">
+  <link rel="modulepreload" href="js/scenes/paineiras.js?v=27">
+  <link rel="modulepreload" href="js/scenes/pinheiros.js?v=27">
+  <link rel="modulepreload" href="js/scenes/plants.js?v=27">
+  <link rel="modulepreload" href="js/scenes/props.js?v=27">
+  <link rel="modulepreload" href="js/scenes/rastro.js?v=27">
+  <link rel="modulepreload" href="js/scenes/salvador.js?v=27">
+  <link rel="modulepreload" href="js/scenes/trajeto.js?v=27">
+  <link rel="modulepreload" href="js/scenes/vox.js?v=27">
   <title>Rolê de Casa</title>
 </head>
 <body>
@@ -83,6 +84,7 @@
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></symbol>
     <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 8.5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 10.5l5-3v9l-5-3"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
     <symbol id="i-flower" viewBox="0 0 24 24"><circle cx="12" cy="6.6" r="3.4"/><circle cx="17.1" cy="10.3" r="3.4"/><circle cx="15.2" cy="16.4" r="3.4"/><circle cx="8.8" cy="16.4" r="3.4"/><circle cx="6.9" cy="10.3" r="3.4"/><circle cx="12" cy="12" r="2" class="core"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
@@ -99,96 +101,93 @@
         </div>
       </header>
 
-      <div id="levelBar" class="level">
-        <span id="lvlNum" class="lvl-badge">1</span>
-        <span class="lvl-mid">
-          <span class="lvl-row"><span id="lvlLabel" class="label">Nível 1</span><span id="lvlXp" class="lvl-xp"></span></span>
-          <span class="lvl-track"><i id="lvlFill"></i></span>
-        </span>
-        <span id="lvlStreak" class="lvl-streak"></span>
+      <div class="tiles">
+        <button id="weekCard" class="tile">
+          <span class="tile-top">Últimos 7 dias<svg><use href="#i-next"/></svg></span>
+          <span class="tile-num"><span id="weekKm">0</span><small>km</small></span>
+          <span id="weekBars" class="days" aria-hidden="true"></span>
+        </button>
+        <button id="conqCard" class="tile" hidden>
+          <span class="tile-top">Conquistas<svg><use href="#i-next"/></svg></span>
+          <span class="tile-num"><span id="conqN">0</span><small id="conqOf"></small></span>
+          <span id="conqPips" class="pips" aria-hidden="true"></span>
+        </button>
+        <div id="levelBar" class="tile">
+          <span class="tile-top">Nível<span id="lvlStreak"></span></span>
+          <span class="tile-num"><span id="lvlNum">1</span><small id="lvlXp"></small></span>
+          <span class="bar"><i id="lvlFill"></i></span>
+        </div>
       </div>
 
-      <button id="conqCard" class="week" hidden>
-        <span class="week-num"><span id="conqN">0</span><small id="conqOf"></small></span>
-        <span class="week-txt"><span class="label">conquistas</span><span id="conqNext" class="week-note"></span></span>
-        <span class="week-go">Ver</span>
-      </button>
-
-      <button id="weekCard" class="week">
-        <span class="week-num"><span id="weekKm">0</span><small>km</small></span>
-        <span class="week-txt"><span id="weekLabel" class="label">últimos 7 dias</span><span id="weekNote" class="week-note"></span></span>
-        <span class="week-go">Histórico</span>
-      </button>
-
-      <div id="planCard" class="plan">
-        <div class="plan-top">
-          <p id="planWhen" class="label"></p>
-          <div class="plan-nav">
-            <button id="planPrev" aria-label="Treino anterior"><svg><use href="#i-back"/></svg></button>
-            <button id="planNext" aria-label="Próximo treino"><svg class="flip"><use href="#i-back"/></svg></button>
-          </div>
+      <div id="planCard" class="plan" hidden>
+        <p id="planWhen" class="plan-when"></p>
+        <div class="plan-nav">
+          <button id="planPrev" aria-label="Treino anterior"><svg><use href="#i-back"/></svg></button>
+          <button id="planNext" aria-label="Próximo treino"><svg><use href="#i-next"/></svg></button>
         </div>
         <p id="planTitle" class="plan-title"></p>
+        <button id="planLoad" class="fill swap"><span>Carregar</span><span aria-hidden="true">Carregado</span></button>
         <p id="planNote" class="plan-note"></p>
-        <div class="plan-actions">
-          <button id="planLoad" class="plan-load">Carregar treino</button>
-          <button id="speedsBtn" class="plan-ghost" aria-expanded="false" aria-controls="speeds">Ajustar velocidades</button>
-        </div>
-        <div id="speeds" class="speeds" hidden>
-          <p class="note">Suas velocidades de cada zona. Os treinos do plano usam estes valores.</p>
-          <div id="speedRows"></div>
-        </div>
       </div>
 
-      <div class="block">
-        <p class="label">Cenário</p>
-        <div id="scenes" class="cards"></div>
-        <div id="extras" hidden>
-          <p class="label">Novidades neste cenário</p>
-          <div id="extraChips" class="chips"></div>
-        </div>
-        <button id="tourBtn" class="add tour-btn">Passear por este cenário</button>
-      </div>
-
-      <div class="block">
-        <p class="label"><label for="goal">Distância</label></p>
+      <div class="goal-box">
         <div class="goal">
+          <label for="goal" class="sr">Distância em km</label>
           <input id="goal" type="text" inputmode="decimal" autocomplete="off">
           <span class="unit">km</span>
           <span id="lapInfo" class="aside"></span>
         </div>
-        <div id="goalChips" class="chips"></div>
-        <div id="suggest" class="suggest" aria-live="polite"></div>
+        <svg id="profileSetup" class="profile" viewBox="0 0 320 56" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <p id="segSummary" class="note"></p>
+        <div id="goalChips" class="chips goal-chips"></div>
       </div>
 
       <div class="block">
-        <p class="label">Trechos</p>
-        <svg id="profileSetup" class="profile" viewBox="0 0 320 64" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <p id="segSummary" class="note"></p>
+        <div class="block-top">
+          <h2>Cenário</h2>
+          <button id="tourBtn" class="quiet">Passear</button>
+        </div>
+        <p id="suggest" class="note suggest" aria-live="polite"></p>
+        <div id="scenes" class="scenes"></div>
+        <div id="extras" hidden>
+          <p class="note">Novidades neste cenário</p>
+          <div id="extraChips" class="chips"></div>
+        </div>
+      </div>
+
+      <div class="block">
+        <h2>Trechos</h2>
         <div class="seg-head"><span></span><span>min</span><span>km/h</span><span>ritmo</span><span></span></div>
         <div id="segments"></div>
-        <button id="addSeg" class="add">Adicionar trecho</button>
+        <button id="addSeg" class="soft">Adicionar trecho</button>
       </div>
 
-      <div class="block row">
-        <label for="beep">Bipe na troca de trecho</label>
-        <input id="beep" type="checkbox" class="switch">
+      <div class="block">
+        <h2>Ajustes</h2>
+        <div class="rows">
+          <button id="speedsBtn" class="opt" aria-expanded="false" aria-controls="speeds" hidden>Velocidades do plano<svg><use href="#i-next"/></svg></button>
+          <div id="speeds" class="speeds" hidden></div>
+          <label class="opt" for="beep">Bipe na troca de trecho<input id="beep" type="checkbox" class="switch"></label>
+          <div id="codeBox" hidden>
+            <button id="codeOpen" class="opt" type="button" aria-expanded="false" aria-controls="codeForm">Tenho um código de treino<svg><use href="#i-next"/></svg></button>
+            <form id="codeForm" class="code" hidden>
+              <input id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de treino">
+              <button class="fill" type="submit">Abrir</button>
+              <p id="codeMsg" class="note" role="status"></p>
+            </form>
+          </div>
+        </div>
       </div>
 
-      <p id="installHint" class="note center" hidden>
+      <p id="installHint" class="note hint" hidden>
         Para abrir em tela cheia, toque em Compartilhar e depois em Adicionar à Tela de Início.
       </p>
-      <div id="codeBox" class="code-box" hidden>
-        <button id="codeOpen" class="link" type="button">Tenho um código de treino</button>
-        <form id="codeForm" hidden>
-          <input id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de treino">
-          <button class="plan-load" type="submit">Abrir</button>
-        </form>
-        <p id="codeMsg" class="note" role="status"></p>
-      </div>
     </div>
     <div class="dock">
-      <button id="start" class="primary">Começar</button>
+      <div class="dock-bar">
+        <p class="dock-text"><span id="dockScene"></span><span id="dockInfo"></span></p>
+        <button id="start" class="primary">Começar</button>
+      </div>
     </div>
   </section>
 
@@ -203,13 +202,20 @@
           <button role="tab" data-hmode="bike">Bike</button>
         </div>
       </header>
+      <div id="prTop" class="pr-top"></div>
       <div class="block">
-        <p class="label">Recordes</p>
-        <div id="prGrid" class="pr-grid"></div>
+        <h2>Recordes</h2>
+        <div id="prGrid" class="rows"></div>
       </div>
       <div class="block">
-        <p class="label">Treinos</p>
-        <div id="histList" class="hist-list"></div>
+        <h2>Treinos</h2>
+        <div id="histList" class="rows"></div>
+      </div>
+    </div>
+    <div id="undo" class="dock" hidden>
+      <div class="dock-bar">
+        <p class="dock-text" role="status"><span>Treino apagado</span><span id="undoWhat"></span></p>
+        <button id="undoBtn" class="fill">Desfazer</button>
       </div>
     </div>
   </section>
@@ -225,9 +231,9 @@
       <div id="conqGrid" class="cgrid"></div>
       <div id="conqDet" class="cdet" aria-live="polite"></div>
       <div id="conqWeek" class="block">
-        <p class="label">Plano desta semana</p>
+        <h2>Plano desta semana</h2>
         <p class="note">Treinou na rua ou na academia? Marque aqui para a semana contar.</p>
-        <div id="conqRows" class="hist-list"></div>
+        <div id="conqRows" class="rows"></div>
       </div>
     </div>
   </section>
@@ -238,8 +244,8 @@
   <section id="hud" hidden>
     <div class="hud-top">
       <div class="hero">
-        <span class="label">km/h</span>
-        <span id="hSpeed" class="hero-num">0,0</span>
+        <span id="hSpeed" class="hero-num" role="img">0,0</span>
+        <span id="hUnit" class="hero-unit">km/h</span>
       </div>
       <dl class="stats">
         <div><dt id="hPaceLabel">ritmo</dt><dd id="hPace">–:––</dd></div>
@@ -249,7 +255,7 @@
       <div class="track">
         <svg id="profileHud" class="profile" viewBox="0 0 320 40" preserveAspectRatio="none" aria-hidden="true"></svg>
         <p id="hSeg" class="seg-line"></p>
-        <p id="hNext" class="seg-line next-line"></p>
+        <p id="hNext" class="seg-line next-line"><b id="hNextName"></b><span id="hNextGap"></span></p>
       </div>
     </div>
 
@@ -261,7 +267,7 @@
     <div class="hud-bottom">
       <button id="cam" class="icon-btn" aria-label="Trocar câmera"><svg><use href="#i-cam"/></svg></button>
       <button id="minus" class="round" aria-label="Diminuir velocidade"><svg><use href="#i-minus"/></svg></button>
-      <button id="pause" class="round mid" aria-label="Pausar"><svg><use href="#i-pause"/></svg></button>
+      <button id="pause" class="round mid swap" aria-label="Pausar"><svg><use href="#i-pause"/></svg><svg><use href="#i-play"/></svg></button>
       <button id="plus" class="round" aria-label="Aumentar velocidade"><svg><use href="#i-plus"/></svg></button>
       <button id="stop" class="icon-btn" aria-label="Encerrar treino"><svg><use href="#i-stop"/></svg></button>
     </div>
@@ -302,38 +308,27 @@
     </div>
   </div>
 
-  <div id="confirmDel" class="modal" hidden>
-    <div class="card">
-      <p>Apagar este treino do histórico?</p>
-      <p id="delWhat" class="note"></p>
-      <div class="actions">
-        <button id="delNo" class="secondary">Manter</button>
-        <button id="delYes" class="primary">Apagar</button>
-      </div>
-    </div>
-  </div>
-
   <div id="summary" class="modal" hidden>
     <div class="card">
-      <p class="label" id="sTitle">Treino concluído</p>
+      <p id="sTitle">Treino concluído</p>
       <p class="sum-hero"><span id="sDist"></span><small>km</small></p>
-      <div id="sGame" class="sgame">
-        <div id="sStars" class="stars"></div>
-        <p class="sxp"><b id="sXp"></b><span id="sFlw"></span></p>
-        <span class="lvl-track big"><i id="sFill"></i></span>
-        <p id="sLvl" class="note"></p>
-      </div>
       <dl class="stats sum">
         <div><dt>tempo</dt><dd id="sTime"></dd></div>
         <div><dt id="sPaceLabel">ritmo médio</dt><dd id="sPace"></dd></div>
         <div><dt id="sLapsLabel">voltas</dt><dd id="sLaps"></dd></div>
       </dl>
+      <div id="sGame" class="sgame">
+        <div id="sStars" class="stars"></div>
+        <p class="sxp"><b id="sXp"></b><span id="sFlw"></span></p>
+        <span class="bar"><i id="sFill"></i></span>
+        <p id="sLvl" class="note"></p>
+      </div>
       <div id="sConq" class="sconq" hidden></div>
       <div id="sPR" class="pr-note" hidden></div>
       <button id="again" class="primary">Voltar</button>
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=26"></script>
+  <script type="module" src="js/main.js?v=27"></script>
 </body>
 </html>

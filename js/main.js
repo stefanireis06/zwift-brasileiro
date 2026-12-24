@@ -10,13 +10,39 @@ import { NIGHT, Vox, voxMat } from './scenes/vox.js';
 import { Runner } from './runner.js';
 import { Workout, DEFAULTS, loadLast, saveLast, saveOpen, loadOpen, totalMinutes, totalKm, fmtTime, fmtPace, fmtNum } from './workout.js';
 import { keepAwake } from './wakelock.js';
-import { profileSVG } from './profile.js';
-import { unlock, tryCode } from './owner.js';
+import { profileSVG, timeline } from './profile.js';
+import { rola } from './rola.js';
+import { unlock, tryCode, hasCode } from './owner.js';
 import { ZONES, defaultSpeeds, setPlans, planned, nextPlanned, isToday, buildWorkout } from './plan.js';
 import * as conq from './conquistas.js';
-import { loadHistory, addWorkout, recordsOf, weekTotals, recommend, deleteWorkout, PR_DISTANCES } from './history.js';
+import { loadHistory, addWorkout, recordsOf, recommend, deleteWorkout, restoreWorkout, PR_DISTANCES } from './history.js';
 
 const $ = (id) => document.getElementById(id);
+// Some com um fade curto. Se voltar a aparecer no meio da saída, a saída é cancelada.
+const saindo = new Map();
+function show(id) {
+  clearTimeout(saindo.get(id));
+  $(id).classList.remove('out');
+  $(id).hidden = false;
+}
+function hide(id) {
+  const e = $(id);
+  if (e.hidden || e.classList.contains('out')) return;
+  e.classList.add('out');
+  saindo.set(id, setTimeout(() => {
+    e.hidden = true;
+    e.classList.remove('out');
+  }, 140));
+}
+// Troca de texto em botão de dois estados: um cruza com o outro na mesma caixa
+function swap(btn, b) {
+  btn.classList.toggle('b', b);
+  [...btn.children].forEach((c, i) => c.setAttribute('aria-hidden', String((i === 1) !== b)));
+}
+const fmtMin = (min) => {
+  const m = Math.round(min);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+};
 const params = new URLSearchParams(location.search);
 const TIME_SCALE = Number(params.get('fast')) || 1; // só para testes
 const SHOW_STATS = params.has('stats');
@@ -99,6 +125,7 @@ let worldObjs = [];
 let followers = [];
 let sunLight = null;
 let current = null;
+let waiting = hasCode(); // o plano ainda está abrindo: guarda o lugar dele na tela
 let owner = false; // versão da dona: plano, conquistas e novidades
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 
@@ -180,31 +207,39 @@ function renderModeTabs() {
   });
 }
 
+let scenesOf = null;
 function renderScenes() {
-  const box = $('scenes');
-  box.innerHTML = '';
-  const ns = 'http://www.w3.org/2000/svg';
-  for (const s of scenesFor(mode())) {
-    const b = document.createElement('button');
-    b.className = 'scene-card' + (current && s.id === current.id ? ' on' : '');
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', '0 0 40 40');
-    svg.classList.add('shape');
-    const path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', shapePath(s.shape, s.closedShape !== false));
-    svg.appendChild(path);
-    const txt = document.createElement('div');
-    const name = document.createElement('span');
-    name.className = 'name';
-    name.textContent = s.name;
-    const meta = document.createElement('span');
-    meta.className = 'meta';
-    meta.textContent = (s.meta || `volta de ${fmtKm(s.lapKm)} km`) + (s.hora ? `. ${s.hora[0].toUpperCase()}${s.hora.slice(1)}` : '');
-    txt.append(name, meta);
-    b.append(svg, txt, document.createElement('span'));
-    b.addEventListener('click', () => chooseScene(s, true));
-    box.appendChild(b);
+  const box = $('scenes'), list = scenesFor(mode());
+  const at = list.findIndex((s) => current && s.id === current.id);
+  if (scenesOf !== mode()) {
+    scenesOf = mode();
+    const mark = el('i', 'mark');
+    mark.style.setProperty('--i', Math.max(0, at)); // já nasce no lugar
+    box.replaceChildren(mark, ...list.map(sceneRow));
   }
+  box.firstChild.style.setProperty('--i', Math.max(0, at));
+  [...box.children].slice(1).forEach((b, i) => {
+    b.classList.toggle('on', i === at);
+    b.setAttribute('aria-pressed', i === at);
+  });
+}
+function sceneRow(s) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const b = el('button', 'scene-card');
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 40 40');
+  svg.classList.add('shape');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', shapePath(s.shape, s.closedShape !== false));
+  svg.appendChild(path);
+  const txt = el('div');
+  const way = (s.meta || '').includes(',') && !/^(volta|ida)/.test(s.meta) ? s.meta.split(',')[0] : '';
+  const sub = way || `${s.closedShape === false ? 'ida e volta' : 'volta'}${s.hora ? `, ${s.hora}` : ''}`;
+  txt.append(el('span', 'name', s.name), el('span', 'meta', sub[0].toUpperCase() + sub.slice(1)));
+  b.append(svg, txt, el('span', 'km', `${fmtKm(s.lapKm)} km`));
+  // a distância fica se ela já foi escolhida ou se veio do plano; senão, vem a do cenário
+  b.addEventListener('click', () => chooseScene(s, !goalPicked && !plan().planDate));
+  return b;
 }
 
 function chooseScene(s, resetGoal) {
@@ -221,43 +256,17 @@ function chooseScene(s, resetGoal) {
 // ---------- Sugestão de rota para a distância ----------
 function renderSuggest() {
   const box = $('suggest');
-  box.innerHTML = '';
   const km = Number(plan().goalKm);
+  box.replaceChildren();
   if (!(km > 0)) return;
-  const top = recommend(scenesFor(mode()), km, loadHistory()).slice(0, 2);
-  const head = document.createElement('p');
-  head.className = 'label';
-  head.textContent = `Rotas para ${fmtKm(km)} km`;
-  box.append(head);
-  top.forEach((r, i) => {
-    const row = document.createElement('div');
-    row.className = 'sug' + (i === 0 ? ' best' : '');
-    const t = document.createElement('div');
-    const n = document.createElement('span');
-    n.className = 'name';
-    n.textContent = r.scene.name;
-    const w = document.createElement('span');
-    w.className = 'why';
-    w.textContent = `${r.why}. ${r.note[0].toUpperCase()}${r.note.slice(1)}.`;
-    t.append(n, w);
-    row.append(t);
-    if (current && r.scene.id === current.id) {
-      const tag = document.createElement('span');
-      tag.className = 'sug-on';
-      tag.textContent = 'escolhida';
-      row.append(tag);
-    } else {
-      const b = document.createElement('button');
-      b.className = 'sug-use';
-      b.textContent = 'Usar';
-      b.setAttribute('aria-label', `Usar ${r.scene.name}`);
-      b.addEventListener('click', () => chooseScene(r.scene, false));
-      row.append(b);
-    }
-    box.append(row);
-  });
+  const [best] = recommend(scenesFor(mode()), km, loadHistory());
+  if (!best) return;
+  const why = best.why.length + best.scene.name.length < 40 ? `${best.why}, ${best.note}` : best.why; // cabe em duas linhas
+  box.append(`Para ${fmtKm(km)} km, `, el('b', '', best.scene.name), `: ${why}.`);
 }
 
+let goalPicked = false;
+const lapNum = (km) => fmtNum(km / current.lapKm, (km / current.lapKm) % 1 ? 1 : 0);
 function lapText(km) {
   const laps = km / current.lapKm;
   if (laps < 1) return `${fmtNum(laps * 100, 0)}% da volta`;
@@ -267,7 +276,8 @@ function lapText(km) {
 
 function sizeGoal() {
   const g = $('goal');
-  g.style.width = `${Math.max(1, g.value.length) * 0.62 + 0.08}em`;
+  const digits = g.value.replace(/\D/g, '').length || 1;
+  g.style.width = `${digits * 0.56 + (g.value.length - digits > 0 ? 0.24 : 0) + 0.06}em`;
 }
 
 function renderGoal() {
@@ -281,15 +291,20 @@ function renderGoal() {
   values.forEach((km) => {
     const c = document.createElement('button');
     c.className = 'chip' + (Number(plan().goalKm) === km ? ' on' : '');
+    c.dataset.km = km;
+    c.setAttribute('aria-pressed', Number(plan().goalKm) === km);
     c.textContent = fmtKm(km);
     c.setAttribute('aria-label', `${fmtKm(km)} km`);
     c.addEventListener('click', () => {
       plan().goalKm = km;
+      goalPicked = true;
       renderGoal();
       renderSegSummary();
     });
     chips.appendChild(c);
   });
+  const on = chips.querySelector('.on');
+  if (on) chips.scrollLeft = on.offsetLeft - chips.clientWidth / 2 + on.offsetWidth / 2;
   renderSuggest();
 }
 
@@ -367,23 +382,32 @@ function renderSegSummary() {
   const mins = totalMinutes(segs);
   const km = totalKm(segs);
   const last = segs[segs.length - 1];
-  let txt = `${fmtKm(mins)} min programados, cerca de ${fmtNum(km, 1)} km.`;
-  if (km < goal - 0.05 && last) txt += ` Depois você segue a ${fmtNum(last.kmh)} km/h até completar ${fmtKm(goal)} km.`;
-  else if (km > goal + 0.05) txt += ` O treino acaba antes, ao chegar em ${fmtKm(goal)} km.`;
-  $('segSummary').textContent = txt;
+  $('segSummary').textContent =
+    km < goal - 0.05 && last ? `${fmtMin(mins)} de trechos, depois ${fmtNum(last.kmh)} km/h até ${fmtKm(goal)} km`
+    : km > goal + 0.05 ? `Acaba em ${fmtKm(goal)} km, antes do fim dos trechos`
+    : `${segs.length} ${segs.length === 1 ? 'trecho' : 'trechos'} em ${fmtMin(mins)}`;
+  const total = timeline(segs, goal).total / 60;
+  $('dockScene').textContent = current.name;
+  $('dockInfo').textContent = `${fmtKm(goal)} km${total > 0 ? `, ${fmtMin(total)}` : ''}`;
   profileSVG($('profileSetup'), segs, goal, null);
 }
 
 function renderWeek() {
   const list = loadHistory();
-  const w = weekTotals(list, mode());
-  $('weekKm').textContent = fmtNum(w.km, w.km >= 100 || w.km === 0 ? 0 : 1);
-  const total = list.filter((r) => r.mode === mode()).length;
-  $('weekNote').textContent = !total
-    ? 'Seus treinos e recordes ficam guardados aqui'
-    : w.count
-      ? `${w.count} ${w.count === 1 ? 'treino' : 'treinos'} de ${mode() === 'run' ? 'corrida' : 'bike'}`
-      : `nenhum treino de ${mode() === 'run' ? 'corrida' : 'bike'} esta semana`;
+  // um traço por dia, hoje no fim
+  const today = new Date().setHours(0, 0, 0, 0);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const from = new Date(today).setDate(new Date(today).getDate() - 6 + i), to = new Date(from).setDate(new Date(from).getDate() + 1);
+    return list.filter((x) => x.mode === mode() && x.date >= from && x.date < to).reduce((a, x) => a + x.km, 0);
+  });
+  const top = Math.max(...days, 0.1), sum = days.reduce((a, x) => a + x, 0);
+  $('weekKm').textContent = fmtNum(sum, sum >= 100 || sum === 0 ? 0 : 1);
+  $('weekBars').replaceChildren(...days.map((km, i) => {
+    const b = el('i', km > 0 ? (i === 6 ? 'km now' : 'km') : '');
+    b.style.height = km > 0 ? `${Math.max(25, (km / top) * 100)}%` : '4px';
+    return b;
+  }));
+  $('weekCard').setAttribute('aria-label', `Histórico. ${fmtNum(sum, 1)} km nos últimos 7 dias de ${mode() === 'run' ? 'corrida' : 'bike'}`);
 }
 
 // ---------- Treino do plano ----------
@@ -415,8 +439,16 @@ function planSummary(p, w) {
 function renderPlan() {
   const p = currentPlanItem();
   const card = $('planCard');
+  card.classList.toggle('wait', !p && waiting);
+  $('speedsBtn').hidden = !p;
   if (!p) {
-    card.hidden = true;
+    card.hidden = !waiting;
+    if (waiting) {
+      // esqueleto com o formato do bloco de verdade
+      $('planWhen').textContent = 'sex 25 dez, semana 4';
+      $('planTitle').textContent = 'Corrida leve';
+      $('planNote').textContent = '4,5 km, 39 min';
+    }
     return;
   }
   card.hidden = false;
@@ -427,8 +459,6 @@ function renderPlan() {
   const dateTxt = `${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]}`;
   const when = $('planWhen');
   when.textContent = today ? `Hoje, ${dateTxt}` : `${dateTxt}, semana ${p.week}`;
-  when.classList.toggle('now', today);
-  card.classList.toggle('today', today);
   $('planTitle').textContent = p.title;
   const w = buildWorkout(p, mode(), cfg.speeds[mode()]);
   const note = planSummary(p, w) + (p.note ? `. ${p.note}` : '');
@@ -438,7 +468,7 @@ function renderPlan() {
   const loaded = plan().planDate === dkey(d);
   const btn = $('planLoad');
   btn.disabled = loaded;
-  btn.textContent = loaded ? 'Carregado' : 'Carregar treino';
+  swap(btn, loaded);
   renderSpeeds();
 }
 function loadPlanItem(p) {
@@ -452,7 +482,7 @@ function loadPlanItem(p) {
   renderPlan();
 }
 function renderSpeeds() {
-  const box = $('speedRows');
+  const box = $('speeds');
   box.innerHTML = '';
   const S = cfg.speeds[mode()];
   ZONES[mode()].forEach(([k, name]) => {
@@ -510,11 +540,13 @@ $('planNext').addEventListener('click', () => {
   renderPlan();
 });
 $('planLoad').addEventListener('click', () => loadPlanItem(currentPlanItem()));
-$('speedsBtn').addEventListener('click', () => {
-  const open = $('speeds').hidden;
-  $('speeds').hidden = !open;
-  $('speedsBtn').setAttribute('aria-expanded', String(open));
-});
+function expand(btn, box) {
+  const open = $(box).hidden;
+  $(box).hidden = !open;
+  $(btn).setAttribute('aria-expanded', String(open));
+  return open;
+}
+$('speedsBtn').addEventListener('click', () => expand('speedsBtn', 'speeds'));
 
 function renderSetup() {
   renderLevel();
@@ -536,6 +568,9 @@ document.querySelectorAll('[data-mode]').forEach((b) =>
     if (cfg.mode === b.dataset.mode) return;
     cfg.mode = b.dataset.mode;
     cfg.sceneId = null;
+    goalPicked = false;
+    $('speeds').hidden = true;
+    $('speedsBtn').setAttribute('aria-expanded', 'false');
     renderSetup();
   })
 );
@@ -545,7 +580,8 @@ $('goal').addEventListener('input', () => {
   const v = parseFloat($('goal').value.replace(',', '.'));
   if (v > 0 && v <= 300) {
     plan().goalKm = v;
-    document.querySelectorAll('#goalChips .chip').forEach((c) => c.classList.toggle('on', Number(c.textContent) === v));
+    goalPicked = true;
+    document.querySelectorAll('#goalChips .chip').forEach((c) => c.classList.toggle('on', Number(c.dataset.km) === v));
     $('lapInfo').textContent = lapText(v);
     renderSegSummary();
     clearTimeout(sugTimer);
@@ -643,26 +679,27 @@ function openWorkout(w, saved) {
   pixel.markSharp(scene);
 }
 
+const tick = (t) => el('span', '', t);
 let countId = 0;
 function countdown() {
   state = 'countdown';
-  const el = $('countdown');
-  el.hidden = false;
-  el.classList.remove('go');
+  const box = $('countdown');
+  show('countdown');
+  box.classList.remove('go');
   let n = 3;
   const mine = ++countId;
   const step = () => {
     if (mine !== countId || state !== 'countdown') return; // encerrou durante a contagem
     if (n === 0) {
-      el.textContent = 'Já';
-      el.classList.add('go');
+      box.replaceChildren(tick('Já'));
+      box.classList.add('go');
       beep(1180, 0.3);
-      setTimeout(() => (el.hidden = true), 600);
+      setTimeout(() => hide('countdown'), 600);
       state = 'running';
       race.start();
       return;
     }
-    el.textContent = n;
+    box.replaceChildren(tick(n));
     beep(740, 0.12);
     n--;
     setTimeout(step, 1000);
@@ -673,9 +710,8 @@ function countdown() {
 function setPaused(p) {
   state = p ? 'paused' : 'running';
   const btn = $('pause');
-  btn.classList.toggle('paused', p);
+  swap(btn, p);
   btn.setAttribute('aria-label', p ? 'Continuar' : 'Pausar');
-  btn.querySelector('use').setAttribute('href', p ? '#i-play' : '#i-pause');
 }
 
 $('plus').addEventListener('click', () => { if (workout) { workout.adjust(1); updateHud(); } });
@@ -697,19 +733,19 @@ $('stop').addEventListener('click', () => {
   }
   pausedBeforeConfirm = state === 'paused';
   if (state === 'running') state = 'paused';
-  $('confirm').hidden = false;
+  show('confirm');
 });
 $('confirmNo').addEventListener('click', () => {
-  $('confirm').hidden = true;
+  hide('confirm');
   if (state === 'paused' && !pausedBeforeConfirm) state = 'running';
 });
 $('confirmYes').addEventListener('click', () => {
-  $('confirm').hidden = true;
+  hide('confirm');
   finish(true);
 });
 $('again').addEventListener('click', toSetup);
 function toSetup() {
-  $('summary').hidden = true;
+  hide('summary');
   $('hud').hidden = true;
   $('setup').hidden = false;
   setPaused(false);
@@ -735,7 +771,7 @@ function finish(early) {
   $('sPaceLabel').textContent = mode() === 'run' ? 'ritmo médio' : 'média';
   $('sPace').textContent = mode() === 'run' ? fmtPace(avg) : `${fmtNum(avg)} km/h`;
   $('sLapsLabel').textContent = current.short || 'voltas';
-  $('sLaps').textContent = lapText(workout.distance / 1000);
+  $('sLaps').textContent = lapNum(workout.distance / 1000);
   let prCount = 0;
   const pr = $('sPR');
   pr.hidden = true;
@@ -772,10 +808,7 @@ function finish(early) {
         : [`${fmtKm(p.km)} km`, fmtTime(p.sec), p.old ? `antes ${fmtTime(p.old)}` : 'primeira marca']
     );
     if (lines.length) {
-      const h = document.createElement('p');
-      h.className = 'label';
-      h.textContent = lines.length > 1 ? 'Novos recordes' : 'Novo recorde';
-      pr.append(h);
+      pr.append(el('h2', '', lines.length > 1 ? 'Novos recordes' : 'Novo recorde'));
       for (const [a, b, c] of lines) {
         const row = document.createElement('p');
         row.className = 'pr-row';
@@ -799,7 +832,7 @@ function finish(early) {
     renderGameSummary(settle({ km: workout.distance / 1000, flowers: game.flowers, total: game.total, goalDone, planDone, prs: prCount }));
   }
   showNews(owner ? conq.check() : []);
-  $('summary').hidden = false;
+  show('summary');
 }
 
 // ---------- Jogo ----------
@@ -827,40 +860,25 @@ function renderGamePill(bump) {
   const m = $('gMult');
   m.hidden = game.mult < 2;
   m.textContent = `x${game.mult}`;
-  if (bump) {
-    const pill = $('hGame');
-    pill.classList.remove('bump');
-    void pill.offsetWidth;
-    pill.classList.add('bump');
-  }
 }
 function renderLevel() {
   const g = loadGame();
   const L = levelOf(g.xp);
   $('lvlNum').textContent = L.level;
-  $('lvlLabel').textContent = `Nível ${L.level}`;
   $('lvlXp').textContent = `${L.into} de ${L.need} XP`;
-  $('lvlFill').style.width = `${Math.max(2, L.pct * 100)}%`;
+  $('lvlFill').style.width = `${L.pct * 100}%`;
   const st = dayStreak(g);
-  const el = $('lvlStreak');
-  el.innerHTML = '';
-  if (st > 0) {
-    const b = document.createElement('b');
-    b.textContent = st;
-    el.append(b, st === 1 ? 'dia' : 'dias seguidos');
-  } else if (g.flowers) {
-    const b = document.createElement('b');
-    b.textContent = g.flowers;
-    el.append(b, 'flores');
-  }
+  $('lvlStreak').textContent = st > 1 ? `${st} dias seguidos` : '';
 }
 function renderGameSummary(r) {
   const box = $('sStars');
   box.innerHTML = '';
+  let lit = 0;
   for (const st of r.stars) {
     const d = document.createElement('div');
     d.className = 'star' + (st.on ? ' on' : '');
     d.innerHTML = '<svg><use href="#i-star"/></svg>';
+    if (st.on) d.style.setProperty('--i', lit++);
     d.append(st.label);
     box.append(d);
   }
@@ -869,12 +887,11 @@ function renderGameSummary(r) {
   const fill = $('sFill');
   fill.style.transition = 'none';
   fill.style.width = `${(r.up ? 0 : r.before.pct) * 100}%`;
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      fill.style.transition = '';
-      fill.style.width = `${Math.max(2, r.after.pct * 100)}%`;
-    })
-  );
+  // a barra só anda depois que a última estrela pousa
+  setTimeout(() => {
+    fill.style.transition = '';
+    fill.style.width = `${r.after.pct * 100}%`;
+  }, 800 + lit * 120);
   $('sLvl').textContent = r.up
     ? `Subiu para o nível ${r.after.level}.`
     : `Nível ${r.after.level}, faltam ${r.after.need - r.after.into} XP para o próximo.`;
@@ -895,15 +912,13 @@ const conqImg = (id) => {
   return i;
 };
 function renderConqCard() {
-  $('conqCard').hidden = !owner;
-  $('levelBar').hidden = owner;
-  if (!owner) return;
-  const c = conq.load(), h = loadHistory();
+  $('conqCard').hidden = !owner && !waiting;
+  $('levelBar').hidden = owner || waiting;
+  $('conqCard').classList.toggle('wait', !owner);
+  const c = conq.load();
   $('conqN').textContent = conq.LIST.filter((x) => c.got[x.id]).length;
   $('conqOf').textContent = `de ${conq.LIST.length}`;
-  // a mais perto de sair
-  const next = conq.LIST.filter((x) => !c.got[x.id]).map((x) => ({ x, p: x.prog(h, c) })).sort((a, b) => b.p.a / b.p.b - a.p.a / a.p.b)[0];
-  $('conqNext').textContent = next ? `Mais perto: ${next.x.name}` : 'Todas liberadas';
+  $('conqPips').replaceChildren(...conq.LIST.map((x, i, l) => el('i', i < l.filter((y) => c.got[y.id]).length ? 'on' : '')));
 }
 let conqSel = null;
 function renderConq() {
@@ -959,7 +974,7 @@ function renderConq() {
   box.innerHTML = '';
   for (const r of rows) {
     const l = el('label', 'wk');
-    l.append(el('span', 'hist-date', r.date.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' }).replace('.', '').replace(',', '')), el('span', '', `${r.mode === 'bike' ? 'Bike: ' : ''}${r.title}`));
+    l.append(el('span', '', r.date.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' }).replace('.', '').replace(',', '')), el('span', '', `${r.mode === 'bike' ? 'Bike: ' : ''}${r.title}`));
     if (r.app) l.append(el('small', '', 'feito no app'));
     else {
       const s = el('input', 'switch');
@@ -1024,7 +1039,7 @@ function showNews(list) {
   for (const { item, sceneId } of list) {
     const d = el('div'), t = el('div'), im = conqImg(item.id);
     const where = sceneId && SCENES.find((s) => s.id === sceneId)?.name;
-    t.append(el('span', 'label', 'conquista nova'), el('b', '', item.name), el('p', '', item.id === 'riosp' ? 'Você já pode escolher um cenário novo.' : `Liberou: ${where ? `${where} à noite` : item.gift.toLowerCase()}. Ligue na escolha do cenário.`));
+    t.append(el('span', '', 'Conquista nova'), el('b', '', item.name), el('p', '', item.id === 'riosp' ? 'Você já pode escolher um cenário novo.' : `Liberou: ${where ? `${where} à noite` : item.gift.toLowerCase()}. Ligue na escolha do cenário.`));
     if (im) d.append(im);
     d.append(t);
     box.append(d);
@@ -1033,7 +1048,6 @@ function showNews(list) {
 
 // ---------- Tela de histórico ----------
 let histMode = 'run';
-let pendingDel = null;
 const fmtDate = (t) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '').replace(' de ', ' ');
 
 function renderHistory() {
@@ -1044,68 +1058,57 @@ function renderHistory() {
   });
   const list = loadHistory();
   const rec = recordsOf(list, histMode);
-  const grid = $('prGrid');
-  grid.innerHTML = '';
-  const tile = (label, value, sub) => {
-    const t = document.createElement('div');
-    t.className = 'pr-tile' + (value ? '' : ' empty');
-    const l = document.createElement('span');
-    l.className = 'label';
-    l.textContent = label;
-    const v = document.createElement('span');
-    v.className = 'pr-val';
-    v.textContent = value || '–';
-    const s2 = document.createElement('span');
-    s2.className = 'pr-sub';
-    s2.textContent = sub || 'ainda sem marca';
-    t.append(l, v, s2);
-    grid.append(t);
-  };
-  for (const k of PR_DISTANCES[histMode]) {
-    const e = rec.efforts[k];
-    tile(`${fmtKm(k)} km`, e && fmtTime(e.sec), e && `${fmtDate(e.run.date)}, ${e.run.scene}`);
-  }
+  const from = (x) => `${fmtDate(x.date)}, ${x.scene}`;
   const L = rec.longest, F = rec.fastest;
-  tile('Maior distância', L && `${fmtNum(L.km, 1)} km`, L && `${fmtDate(L.date)}, ${L.scene}`);
-  tile(histMode === 'run' ? 'Melhor ritmo médio' : 'Maior média', F && (histMode === 'run' ? fmtPace(F.avg) : `${fmtNum(F.avg)} km/h`), F && `${fmtDate(F.date)}, ${fmtNum(F.km, 1)} km`);
+  const big = el('span', 'big', L ? fmtNum(L.km, 1) : '0'), a = el('div');
+  big.append(el('small', '', 'km'));
+  a.append(big, el('p', '', L ? `Maior distância, ${fmtDate(L.date)}` : 'Sua maior distância aparece aqui'));
+  $('prTop').replaceChildren(a);
 
-  const box = $('histList');
-  box.innerHTML = '';
-  const runs = list.filter((r) => r.mode === histMode).sort((a, b) => b.date - a.date);
+  const line = (left, right, sub, sub2) => {
+    const d = el('div', 'line' + (right ? '' : ' none'));
+    d.append(el('b', '', left), el('span', 'val', right || 'sem marca'));
+    if (sub) d.append(el('small', '', sub), el('small', '', sub2 || ''));
+    return d;
+  };
+  $('prGrid').replaceChildren(
+    ...PR_DISTANCES[histMode].map((k) => {
+      const e = rec.efforts[k];
+      return line(`${fmtKm(k)} km`, e && fmtTime(e.sec), e && from(e.run));
+    }),
+    line(histMode === 'run' ? 'Melhor ritmo médio' : 'Maior média', F && (histMode === 'run' ? `${fmtPace(F.avg)} /km` : `${fmtNum(F.avg)} km/h`), F && from(F))
+  );
+
+  const runs = list.filter((x) => x.mode === histMode).sort((x, y) => y.date - x.date);
   if (!runs.length) {
-    const p = document.createElement('p');
-    p.className = 'note';
-    p.textContent = histMode === 'run' ? 'Nenhuma corrida ainda. Termine um treino e ele aparece aqui.' : 'Nenhum pedal ainda. Termine um treino e ele aparece aqui.';
-    box.append(p);
+    $('histList').replaceChildren(el('p', 'empty', `Termine ${histMode === 'run' ? 'uma corrida' : 'um pedal'} e o treino aparece aqui.`));
     return;
   }
-  for (const r of runs) {
-    const row = document.createElement('div');
-    row.className = 'hist-row';
-    const d = document.createElement('span');
-    d.className = 'hist-date';
-    d.textContent = fmtDate(r.date);
-    const mid = document.createElement('div');
-    const n = document.createElement('span');
-    n.className = 'name';
-    n.textContent = `${fmtNum(r.km, 2)} km`;
-    const m = document.createElement('span');
-    m.className = 'why';
-    m.textContent = `${r.scene}, ${fmtTime(r.sec)}, ${histMode === 'run' ? fmtPace(r.avg) + ' /km' : fmtNum(r.avg) + ' km/h'}`;
-    mid.append(n, m);
-    const del = document.createElement('button');
-    del.className = 'del';
+  $('histList').replaceChildren(...runs.map((x) => {
+    const d = line(`${fmtNum(x.km, 2)} km`, fmtTime(x.sec), from(x), histMode === 'run' ? `${fmtPace(x.avg)} /km` : `${fmtNum(x.avg)} km/h`);
+    d.classList.add('x');
+    const del = el('button', 'del');
     del.innerHTML = '<svg><use href="#i-x"/></svg>';
-    del.setAttribute('aria-label', `Apagar treino de ${fmtDate(r.date)}`);
+    del.setAttribute('aria-label', `Apagar treino de ${fmtDate(x.date)}`);
+    // apaga na hora e deixa desfazer, em vez de perguntar antes
     del.addEventListener('click', () => {
-      pendingDel = r.id;
-      $('delWhat').textContent = `${fmtDate(r.date)}, ${fmtNum(r.km, 2)} km em ${r.scene}`;
-      $('confirmDel').hidden = false;
+      deleteWorkout(x.id);
+      undone = x;
+      $('undoWhat').textContent = `${fmtNum(x.km, 2)} km, ${from(x)}`;
+      show('undo');
+      renderHistory();
     });
-    row.append(d, mid, del);
-    box.append(row);
-  }
+    d.append(del);
+    return d;
+  }));
 }
+let undone = null;
+$('undoBtn').addEventListener('click', () => {
+  if (undone) restoreWorkout(undone);
+  undone = null;
+  hide('undo');
+  renderHistory();
+});
 
 $('weekCard').addEventListener('click', () => {
   histMode = mode();
@@ -1116,6 +1119,8 @@ $('weekCard').addEventListener('click', () => {
 });
 $('histBack').addEventListener('click', () => {
   $('history').hidden = true;
+  $('undo').hidden = true;
+  undone = null;
   $('setup').hidden = false;
   renderWeek();
   renderSuggest();
@@ -1126,14 +1131,6 @@ document.querySelectorAll('[data-hmode]').forEach((b) =>
     renderHistory();
   })
 );
-$('delNo').addEventListener('click', () => ($('confirmDel').hidden = true));
-$('delYes').addEventListener('click', () => {
-  if (pendingDel) deleteWorkout(pendingDel);
-  pendingDel = null;
-  $('confirmDel').hidden = true;
-  renderHistory();
-});
-
 // Fora da tela o iPhone congela o app. Na volta o tempo perdido entra no treino:
 // sozinho até 2 minutos; acima disso, o app pergunta (pode ter sido uma parada de verdade).
 let hiddenAt = 0;
@@ -1150,14 +1147,14 @@ document.addEventListener('visibilitychange', () => {
   if (gap <= 120) return addAway(gap);
   setPaused(true);
   $('awayText').textContent = `O app ficou ${fmtTime(gap)} fora da tela. Você continuou treinando?`;
-  $('away').hidden = false;
+  show('away');
   $('awayYes').onclick = () => {
-    $('away').hidden = true;
+    hide('away');
     setPaused(false);
     addAway((Date.now() - from) / 1000);
   };
   $('awayNo').onclick = () => {
-    $('away').hidden = true;
+    hide('away');
     setPaused(false);
   };
 });
@@ -1190,9 +1187,9 @@ function offerOpen() {
   const sc = SCENES.find((x) => x.id === o.sceneId);
   if (!sc) return saveOpen(null);
   $('openText').textContent = `${sc.name}: ${fmtNum(o.w.distance / 1000, 2)} km em ${fmtTime(o.w.elapsed)}.`;
-  $('open').hidden = false;
+  show('open');
   const enter = () => {
-    $('open').hidden = true;
+    hide('open');
     cfg.mode = o.mode;
     cfg.sceneId = o.sceneId;
     renderSetup();
@@ -1210,7 +1207,7 @@ function offerOpen() {
     finish(true);
   };
   $('openDrop').onclick = () => {
-    $('open').hidden = true;
+    hide('open');
     saveOpen(null);
   };
 }
@@ -1223,9 +1220,10 @@ function showToast(big, small, ms) {
   const s = document.createElement('small');
   s.textContent = small;
   t.append(s, document.createTextNode(big));
-  t.hidden = false;
+  t.classList.toggle('long', big.length > 12);
+  show('toast');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), ms);
+  toastTimer = setTimeout(() => hide('toast'), ms);
 }
 
 // ---------- Marcos pelo caminho ----------
@@ -1296,7 +1294,7 @@ function updateArrival(dt, speed) {
         sm.textContent = lm.fact;
         p.append(sm);
       }
-      p.hidden = false;
+      show('plate');
       beep(1320, 0.08);
     }
   } else if (arrival.lm) hidePlate();
@@ -1304,7 +1302,7 @@ function updateArrival(dt, speed) {
 }
 function hidePlate() {
   arrival.lm = null;
-  $('plate').hidden = true;
+  hide('plate');
 }
 function aimAtLandmark() {
   const v = arrival.lm ? arrival.lm.view : arrival.last;
@@ -1356,10 +1354,13 @@ $('tourBtn').addEventListener('click', startTour);
 $('tourEnd').addEventListener('click', endTour);
 
 // ---------- Painel ----------
+const speedNum = rola($('hSpeed'));
 function updateHud() {
   if (!workout) return;
-  const v = workout.speedKmh;
-  $('hSpeed').textContent = fmtNum(v);
+  const v = workout.speedKmh, wide = v >= 10 || workout.segments.some((x) => x.kmh >= 10);
+  $('hSpeed').classList.toggle('w4', wide);
+  $('hSpeed').classList.toggle('w3', !wide);
+  speedNum(fmtNum(v), v);
   $('hPaceLabel').textContent = mode() === 'run' ? 'ritmo' : 'volta';
   $('hPace').textContent = mode() === 'run' ? fmtPace(v) : `${Math.floor(workout.distance / world.route.length) + 1}`;
   $('hTime').textContent = fmtTime(workout.elapsed);
@@ -1369,19 +1370,18 @@ function updateHud() {
   line.innerHTML = '';
   if (workout.inFreeRun) {
     const left = (workout.goal - workout.distance) / 1000;
-    line.append('Ritmo livre, faltam ', bold(`${fmtNum(left, 2)} km`));
+    line.append(el('span', '', 'Ritmo livre, faltam '), bold(`${fmtNum(left, 2)} km`));
   } else {
-    const next = workout.nextSegment;
-    const adj = workout.offset ? ` (programado ${fmtNum(workout.programmedKmh)})` : '';
-    const lb = workout.segment.label;
-    if (lb) line.append(`${lb}: `);
-    line.append(bold(fmtTime(workout.segRemaining)), adj);
-    if (next) line.append(', depois ', bold(`${fmtNum(next.kmh)} km/h`));
+    const next = workout.nextSegment, lb = workout.segment.label;
+    if (lb) line.append(el('span', 'lb', lb), el('span', '', ' '));
+    line.append(bold(fmtTime(workout.segRemaining)));
+    if (next) line.append(el('span', '', ', depois '), bold(fmtNum(next.kmh)));
   }
+  // mexeu na velocidade: a programada fica à vista
+  $('hUnit').textContent = workout.offset ? `plano ${fmtNum(workout.programmedKmh)}` : 'km/h';
   const nx = nextLandmark(runnerDist);
-  const el = $('hNext');
-  el.innerHTML = '';
-  if (nx) el.append(bold(nx.lm.name), ` em ${fmtDist(nx.gap)}`);
+  $('hNextName').textContent = nx ? nx.lm.name : '';
+  $('hNextGap').textContent = nx ? fmtDist(nx.gap) : '';
 }
 function bold(text) {
   const b = document.createElement('b');
@@ -1544,14 +1544,16 @@ function showOwner(data) {
   owner = !!data;
   setPlans(data);
   planIdx = { run: null, bike: null };
-  $('codeBox').hidden = !!data;
+  $('codeBox').hidden = owner || waiting;
   document.body.classList.toggle('visitor', !data);
 }
 showOwner(null);
 renderSetup();
 offerOpen();
-const unlocked = unlock().then((data) => {
-  if (!data) return;
+const unlocked = unlock().catch(() => null).then((data) => {
+  const waited = waiting;
+  waiting = false;
+  if (!data && !waited) return;
   showOwner(data);
   if (state === 'setup') renderSetup();
 });
@@ -1564,8 +1566,7 @@ requestAnimationFrame(() => setTimeout(async () => {
   requestAnimationFrame(frame);
 }));
 $('codeOpen').addEventListener('click', () => {
-  $('codeForm').hidden = !$('codeForm').hidden;
-  if (!$('codeForm').hidden) $('code').focus();
+  if (expand('codeOpen', 'codeForm')) $('code').focus();
 });
 $('codeForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -1573,7 +1574,7 @@ $('codeForm').addEventListener('submit', async (e) => {
   $('codeMsg').textContent = data ? '' : 'Código não confere. Veja se copiou inteiro.';
   if (!data) return;
   showOwner(data);
-  renderPlan();
+  renderSetup();
   $('setup').scrollTo({ top: 0, behavior: 'smooth' });
 });
 

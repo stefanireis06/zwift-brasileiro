@@ -28,6 +28,15 @@ export async function tryCode(raw) {
   }
 }
 
+// Este aparelho já abriu o plano antes?
+export function hasCode() {
+  try {
+    return /[#&]eu=/.test(location.hash) || !!localStorage.getItem(KEY);
+  } catch {
+    return false;
+  }
+}
+
 export async function unlock() {
   const m = /[#&]eu=([^&]+)/.exec(location.hash);
   if (m) {
