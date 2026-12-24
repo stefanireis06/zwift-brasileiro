@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.min.js';
+import { PAINEIRAS as AXIS } from './tracados.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
 import { forest, shrubs, verge, people, placeAt, box, mound, cristo, longe, M } from './props.js';
 import { chale, mirante } from './marcos2.js';
@@ -7,11 +8,7 @@ import { Vox, bush } from './vox.js';
 
 // Estrada das Paineiras, no Parque Nacional da Tijuca: asfalto estreito no meio
 // da Mata Atlântica, fechado para carros, com o Cristo aparecendo entre as árvores.
-// Ida e volta de 6 km a partir do Centro de Visitantes. Traçado e alguns pontos estilizados.
-const AXIS = [
-  [0, 0], [300, 120], [520, 40], [800, 180], [1050, 90], [1300, 260],
-  [1600, 210], [1850, 380], [2150, 330], [2450, 470], [2750, 400], [3000, 520],
-];
+// Ida e volta de 6 km a partir do Centro de Visitantes. Traçado do OpenStreetMap; Cristo e Sete Quedas nas posições reais, bica e bambuzal aproximados.
 
 export const PAINEIRAS = {
   id: 'paineiras',
@@ -27,8 +24,8 @@ export const PAINEIRAS = {
   build: (scene) => buildCorridor(scene, spec()),
 };
 
-// clareiras onde a mata abre para a vista (Cristo e Lagoa ficam à direita na ida)
-const vista = (s, side) => side < 0 && ((s > 545 && s < 640) || (s > 2255 && s < 2345));
+// clareiras onde a mata abre para a vista (Cristo e Lagoa ficam à esquerda na ida)
+const vista = (s, side) => (side < 0 && ((s > 385 && s < 450) || (s > 1985 && s < 2055))) || side > 0 && ((s > 280 && s < 480) || (s > 1985 && s < 2075));
 
 function spec() {
   return {
@@ -57,13 +54,13 @@ function spec() {
       verge({ every: 3, offset: [14, 40], prob: 0.9, salt: 23, cap: 900, skip: vista }),
     ],
     landmarks: [
-      { name: 'Centro de Visitantes Paineiras', s: 80, build: (ctx, s) => {
+      { name: 'Centro de Visitantes Paineiras', s: 50, build: (ctx, s) => {
         const v = new Vox(120), y = bloco(v, { W: 40, D: 16, floors: [{ h: 5.4, sill: 0.4, w: 2.8, wh: 4, step: 4.6, arch: true }, { h: 4.4, sill: 0.9, w: 1.6, wh: 2.4, step: 4.6, shutter: true, balcony: 3 }], c: '#f4e8cf', trim: '#fffaf0', shutter: '#5a7a5a', base: '#a89c88', seed: 6, lit: 0.4 });
         telhado(v, 0, y, 0, 40, 16, 5); for (let i = 0; i < 9; i++) bush(v, 10, 0, -18 + i * 4.5, 1, 16);
         const g = pronto(v); g.rotation.y = 0;
         placeAt(ctx, g, s, 24).rotation.y += Math.PI;
       } },
-      { name: 'Vista do Cristo', fact: 'o Corcovado, a 710 m', at: [-640, 230], s: 600, build: (ctx, s) => {
+      { name: 'Vista do Cristo', fact: 'o Corcovado, a 710 m', s: 430, build: (ctx, s) => {
         // clareira à esquerda: a mata abre e o Corcovado aparece
         const rail = box(30, 1, 0.3, lambert('#e8e2cf'));
         placeAt(ctx, rail, s, -7.4).rotation.y += Math.PI / 2;
@@ -93,36 +90,37 @@ function spec() {
           }
         }
       } },
-      { name: 'Mirante da Lagoa', fact: 'a Lagoa e os Dois Irmãos', at: [-60, 22], s: 2300, build: (ctx, s) => {
-        placeAt(ctx, mirante({ W: 18, D: 9 }).mesh(true), s, -11).rotation.y += Math.PI;
+      { name: 'Mirante da Lagoa', fact: 'a Lagoa e os Dois Irmãos', at: [60, 22], s: 2030, build: (ctx, s) => {
+        placeAt(ctx, mirante({ W: 18, D: 9 }).mesh(true), s, 11);
       } },
       { name: 'Retorno', s: 2960, both: false },
     ],
     decor(ctx) {
       // Corcovado com o Cristo, à esquerda e à frente durante toda a ida
-      const cp = ctx.axis.at(640, -640), ar = '#cfe0d6';
-      const corcovado = longe(mound(260, 200, '#3f7038', 3, 0.8), ar, 0.3), pico = longe(mound(52, 60, '#8a8272', 3, 0.9), ar, 0.3);
-      pico.position.copy(cp).setY(148);
+      const cp = new THREE.Vector3(466, 0, -341), ar = '#cfe0d6';
+      ctx.vistas = { 'Vista do Cristo': cp.clone().setY(262) };
+      const corcovado = longe(mound(340, 225, '#3f7038', 3, 0.8), ar, 0.3), pico = longe(mound(52, 60, '#8a8272', 3, 0.9), ar, 0.3);
+      pico.position.copy(cp).setY(173);
       corcovado.position.copy(cp).setY(-5);
-      const c = longe(cristo(2.5), ar);
-      c.position.copy(cp).setY(203);
-      c.lookAt(ctx.axis.at(600, 0).setY(203));
+      const c = longe(cristo(4.5), ar);
+      c.position.copy(cp).setY(228);
+      c.lookAt(ctx.axis.at(430, 0).setY(228));
       ctx.group.add(pico);
       // a Lagoa ao pé do mirante, com a cidade na outra margem e os Dois Irmãos atrás
       const lagoa = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), lambert('#6fb4c4', { emissive: '#2f6f80', emissiveIntensity: 0.4, fog: false }));
       lagoa.scale.set(330, 1, 420);
-      placeAt(ctx, lagoa, 2300, -420, 0.06);
+      placeAt(ctx, lagoa, 2030, 420, 0.06);
       const predios = new THREE.InstancedMesh(geo.box(), lambert('#ffffff', { emissive: '#8a9490', emissiveIntensity: 0.4, fog: false }), 150), o = new THREE.Object3D(), cor = new THREE.Color();
       for (let i = 0; i < 150; i++) {
         const a = (i / 150) * Math.PI * 0.86 + Math.PI * 0.57, k = 1.03 + ((i * 7) % 5) * 0.035;
-        o.position.copy(ctx.axis.at(2300, -420)).add(new THREE.Vector3(Math.cos(a) * 340 * k, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), ctx.axis.heading(2300))).add(new THREE.Vector3(0, 0, Math.sin(a) * 430 * k).applyAxisAngle(new THREE.Vector3(0, 1, 0), ctx.axis.heading(2300)));
+        o.position.copy(ctx.axis.at(2030, 420)).add(new THREE.Vector3(-Math.cos(a) * 340 * k, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), ctx.axis.heading(2030))).add(new THREE.Vector3(0, 0, Math.sin(a) * 430 * k).applyAxisAngle(new THREE.Vector3(0, 1, 0), ctx.axis.heading(2030)));
         o.scale.set(11 + (i % 4) * 3, 14 + ((i * 13) % 7) * 6, 12); o.rotation.y = i; o.updateMatrix();
         predios.setMatrixAt(i, o.matrix); predios.setColorAt(i, cor.set(['#e6e8de', '#dfe2da', '#efe6d6', '#d6dedc'][i % 4]));
       }
-      for (const [ds, lat, r, h] of [[60, -1150, 150, 270], [210, -1120, 120, 200]]) { const m = longe(mound(r, h, '#4f7a50', 3, 0.9), ar, 0.4); placeAt(ctx, m, 2300 + ds, lat, -5); }
+      for (const [ds, lat, r, h] of [[330, 1150, 150, 270], [200, 1120, 120, 200]]) { const m = longe(mound(r, h, '#4f7a50', 3, 0.9), ar, 0.4); placeAt(ctx, m, 2030 + ds, lat, -5); }
       ctx.group.add(predios);
       // morros em volta
-      const hills = [[1500, 700, 260], [2800, 900, 320], [400, 1100, 300], [3200, -600, 240]].map(([s, lat, h]) => {
+      const hills = [[1500, -900, 300], [2700, -900, 320], [500, -1000, 300], [3000, 800, 240]].map(([s, lat, h]) => {
         const m = longe(mound(h * 1.8, h, '#3d5f35', 2, 0.85), ar, 0.5);
         m.position.copy(ctx.axis.at(Math.min(3000, s), lat)).setY(-10);
         return m;

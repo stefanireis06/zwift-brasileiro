@@ -89,7 +89,7 @@ function spec() {
       { name: 'Praça do Patriarca', s: 168, build: (ctx, s) => placeAt(ctx, patriarca(), s, 34) },
       { name: 'Faculdade de Direito', s: 475, build: (ctx, s) => placeAt(ctx, direito(), s, -62) },
       { name: 'Catedral da Sé', fact: 'neogótica, inaugurada em 1954', s: 850, build: (ctx, s) => placeAt(ctx, se(), s, -58) },
-      { name: 'Pátio do Colégio', fact: 'onde a cidade nasceu, em 1554', s: 1500, build: (ctx, s) => placeAt(ctx, patio(), s, -36) },
+      { name: 'Pátio do Colégio', fact: 'onde a cidade nasceu, em 1554', s: 1500, build: (ctx, s) => placeAt(ctx, patio(), s + 2, -39) },
       { name: 'Farol Santander', fact: 'antigo Banespa, 1947', s: 1765, build: (ctx) => noMapa(ctx, farol(), 418, -76, 0.55) },
       { name: 'Edifício Martinelli', fact: 'de 1929', s: 1860, build: (ctx) => noMapa(ctx, martinelli(), 306, -103, 0.53) },
       { name: 'Mosteiro de São Bento', s: 2000, build: (ctx, s) => placeAt(ctx, saoBento(), s, -30) },

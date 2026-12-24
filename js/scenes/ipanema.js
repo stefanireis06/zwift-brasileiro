@@ -1,22 +1,23 @@
 import * as THREE from '../../vendor/three.min.js';
 import { textTex } from '../pixel.js';
+import { IPANEMA as AXIS } from './tracados.js';
 import { buildCorridor, waveTexture, lambert, geo } from './corridor.js';
-import { buildings, palms, lamps, umbrellas, street, pieces, placeAt, box, mound, M } from './props.js';
+import { buildings, palms, lamps, umbrellas, street, pieces, placeAt, box, mound, longe } from './props.js';
 import { PREDIOS_ORLA, posto as postoVox, quiosque, mirante } from './marcos2.js';
 
-// Calçadão de Ipanema e Leblon: do Arpoador ao Mirante do Leblon e volta (8 km).
+// Calçadão de Ipanema e Leblon: do Arpoador ao Mirante do Leblon e volta (7,5 km).
+// Traçado, postos e canal nas posições do OpenStreetMap; Dois Irmãos e Gávea pelo relevo real.
 // Indo para o Leblon, o mar fica à esquerda e os prédios à direita. Morro Dois Irmãos cresce no fim.
-const AXIS = [[0, 0], [800, 60], [1600, 90], [2400, 80], [3200, 40], [4000, -40]];
 
 export const IPANEMA = {
   id: 'ipanema',
   name: 'Ipanema e Leblon',
   mode: 'run',
-  lapKm: 8,
+  lapKm: 7.5,
   hora: 'manhã de sol',
-  goalKm: 8,
+  goalKm: 7.5,
   short: 'idas e voltas',
-  meta: 'ida e volta de 8 km',
+  meta: 'ida e volta de 7,5 km',
   shape: AXIS,
   closedShape: false,
   build: (scene) => buildCorridor(scene, spec()),
@@ -30,7 +31,7 @@ function spec() {
   return {
     seed: 21,
     mirror: true,
-    oneWay: 4000,
+    oneWay: 3760,
     points: AXIS,
     lane: 2.4,
     palette: { sky: '#58aeea', horizon: '#eaf3ee', fog: '#e2eeee', ground: '#cfc5b3', sun: '#fff6e0', hemiGround: '#d2c49f' },
@@ -48,7 +49,7 @@ function spec() {
     props: [
       palms({ every: 16, offset: [8.5, 10], sides: [-1], prob: 0.85 }),
       palms({ every: 22, offset: [26.5, 27.5], sides: [1], prob: 0.6, salt: 31 }),
-      street(PREDIOS_ORLA, { key: 'orla', front: 30.6, sides: [1], salt: 43, skip: (s) => s > 2320 && s < 2420, reach: 130 }),
+      street(PREDIOS_ORLA, { key: 'orla', front: 30.6, sides: [1], salt: 43, skip: (s) => s > 2417 && s < 2517, reach: 130 }),
       buildings({ every: 30, offset: [70, 110], h: [30, 55], sides: [1], salt: 9, styles: ['balcony', 'band'] }),
       lamps({ every: 36, offset: [7.5, 7.5], sides: [-1], height: 6 }),
       umbrellas({ every: 7, offset: [20, 50], prob: 0.55 }),
@@ -74,27 +75,28 @@ function spec() {
           p.position.set(4 + (i % 7) * 3.4, 38.5 - Math.abs((i % 7) - 3) * 0.6, -4 + Math.floor(i / 7) * 4);
           g.add(p);
         }
-        g.position.copy(ctx.axis.at(-120, -150));
-        g.rotation.y = ctx.axis.heading(0) + 0.5;
+        g.position.set(47, 0, 283); // a ponta fica a sudeste da largada
+        g.rotation.y = -1;
         ctx.group.add(g);
       } },
-      { name: 'Posto 8', s: 420, build: posto(8) },
-      { name: 'Posto 9', s: 1150, build: posto(9) },
-      { name: 'Posto 10', s: 1800, build: posto(10) },
-      { name: 'Jardim de Alah', s: 2350, build: (ctx, s) => {
+      { name: 'Posto 8', s: 520, build: posto(8) },
+      { name: 'Posto 9', s: 1283, build: posto(9) },
+      { name: 'Posto 10', s: 2036, build: posto(10) },
+      { name: 'Jardim de Alah', s: 2447, build: (ctx, s) => {
         // canal que separa Ipanema do Leblon, com pontezinha
         const water = new THREE.Mesh(new THREE.PlaneGeometry(14, 140).rotateX(-Math.PI / 2), lambert('#3f7f86'));
-        placeAt(ctx, water, s, 70, 0.05).rotation.y += Math.PI / 2;
+        placeAt(ctx, water, s, 101, 0.05).rotation.y += Math.PI / 2;
         const rail = new THREE.Mesh(geo.box(), lambert('#efe8d6'));
         rail.scale.set(16, 1, 0.3);
-        placeAt(ctx, rail, s, 10.5, 0).rotation.y += Math.PI / 2;
+        placeAt(ctx, rail, s, 30.2, 0).rotation.y += Math.PI / 2;
         const garden = new THREE.Mesh(new THREE.PlaneGeometry(40, 140).rotateX(-Math.PI / 2), lambert('#7aa354'));
-        placeAt(ctx, garden, s + 30, 70, 0.04).rotation.y += Math.PI / 2;
+        placeAt(ctx, garden, s + 30, 101, 0.04).rotation.y += Math.PI / 2;
       } },
-      { name: 'Posto 11', s: 2900, build: posto(11) },
-      { name: 'Posto 12', s: 3500, build: posto(12) },
-      { name: 'Mirante do Leblon', fact: 'fim do Leblon, pé do Dois Irmãos', s: 3960, both: false, build: (ctx, s) => {
+      { name: 'Posto 11', s: 2789, build: posto(11) },
+      { name: 'Posto 12', s: 3542, build: posto(12) },
+      { name: 'Mirante do Leblon', fact: 'fim do Leblon, pé do Dois Irmãos', s: 3720, both: false, build: (ctx, s) => {
         placeAt(ctx, mirante({ W: 30, D: 14 }).mesh(true), s + 10, -20);
+
       } },
     ],
     decor(ctx) {
@@ -112,45 +114,44 @@ function spec() {
         m.geometry.computeVertexNormals();
         return m;
       };
-      const d1 = peak(170, 330, '#4f6b44');
-      d1.position.copy(ctx.axis.at(4000, 60)).add(farAhead(ctx, 320));
-      const d2 = peak(150, 270, '#56744a');
-      d2.position.copy(ctx.axis.at(4000, 200)).add(farAhead(ctx, 480));
-      const cliff = mound(1, 1, '#7d7468', 2, 1);
-      cliff.scale.set(90, 220, 60);
-      cliff.position.copy(d1.position).add(new THREE.Vector3().copy(ctx.axis.at(4000, -60)).sub(ctx.axis.at(4000, 0)).setY(0));
-      const vid = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lambert('#ffffff'), 220);
+      const ar = '#dcebf0';
+      const d1 = longe(peak(430, 500, '#4f6b44'), ar, 0.25), d2 = longe(peak(330, 330, '#56744a'), ar, 0.25);
+      d1.position.set(-5230, 0, 480); // o irmão maior, do lado do mar
+      d2.position.set(-4760, 0, 60);
+      const cliff = longe(mound(1, 1, '#7d7468', 2, 1), ar, 0.25);
+      cliff.scale.set(170, 330, 200);
+      cliff.position.set(-5080, 0, 640);
+      // Vidigal: casinhas na encosta virada para o Leblon
+      const vid = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lambert('#ffffff', { fog: false, emissive: '#7f8a8c', emissiveIntensity: 0.35 }), 260);
       const hc = ['#f2c94c', '#f28fa0', '#7fb8d8', '#e8e2d4', '#c8553d', '#9ad08a', '#d9cdb6'];
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
-      for (let i = 0; i < 220; i++) {
-        const a = -1.2 + (i % 22) * 0.06, rr = 120 + Math.floor(i / 22) * 9;
-        const x = d1.position.x + Math.cos(a) * rr, z = d1.position.z + Math.sin(a) * rr;
-        const y = Math.max(0, 330 * Math.pow(Math.max(0, 1 - rr / 175), 1.4) * 0.9);
-        sc.set(5 + (i % 3) * 2, 4 + (i % 4) * 1.5, 5 + (i % 2) * 2);
-        m4.compose(new THREE.Vector3(x, y, z), q, sc);
+      for (let i = 0; i < 260; i++) {
+        const a = -1.15 + (i % 26) * 0.055 + (i % 3) * 0.012, k = 0.62 + Math.floor(i / 26) * 0.03, rr = 430 * k;
+        const x = d1.position.x + Math.cos(a) * rr, z = d1.position.z - Math.sin(a) * rr;
+        sc.set(12 + (i % 3) * 4, 9 + (i % 4) * 3, 12 + (i % 2) * 4);
+        m4.compose(new THREE.Vector3(x, 500 * Math.pow(Math.max(0, 1 - k * k), 0.7) * 0.8, z), q, sc);
         vid.setMatrixAt(i, m4);
         vid.setColorAt(i, new THREE.Color(hc[i % hc.length]));
       }
       ctx.group.add(vid, cliff);
-      const gavea = mound(320, 380, '#5f6a58', 2, 0.9);
-      gavea.position.copy(ctx.axis.at(4000, 900)).add(farAhead(ctx, 1100));
-      const top = mound(160, 60, '#8a8577', 1, 0.9);
-      top.position.set(gavea.position.x, 360, gavea.position.z);
+      const gavea = longe(mound(900, 760, '#5f6a58', 2, 0.9), ar, 0.5);
+      gavea.position.set(-9320, 0, 60);
+      const top = longe(mound(420, 130, '#8a8577', 1, 0.9), ar, 0.5);
+      top.position.set(-9320, 690, 60);
+      // o mar continua dos dois lados: Arpoador e Copacabana de um, Vidigal do outro
+      const costa = [[2600, -1500], [900, -520], [340, -60], [150, 150], [70, 200], [-60, 190], [-600, 30], [-1700, -70], [-3000, -20], [-3700, 190], [-3790, 330], [-4300, 660], [-4800, 1150], [-5500, 1500], [-9000, 1700], [-9000, 6000], [2600, 6000]];
+      const mar = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(costa.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2), lambert('#3f8fa6', { emissive: '#0b3a4a', emissiveIntensity: 0.35 }));
+      mar.position.y = -0.27;
+      ctx.group.add(mar);
       // Ilhas Cagarras no mar
-      const ilhas = [[-1500, 2400], [-1700, 2900], [-1300, 3200]].map(([lat, s], i) => {
-        const m = mound(110 - i * 25, 60 - i * 10, '#6b7a5c', 1, 0.7);
-        m.position.copy(ctx.axis.at(s, lat));
+      const ilhas = [[-2300, 4300], [-1900, 4500], [-2700, 4150]].map(([x, z], i) => {
+        const m = longe(mound(260 - i * 60, 80 - i * 14, '#6b7a5c', 1, 0.7), ar, 0.5);
+        m.position.set(x, 0, z);
         return m;
       });
       ctx.group.add(d1, d2, gavea, top, ...ilhas);
     },
   };
-}
-
-// Vetor apontando além do fim da rota (o eixo não passa de 4 km)
-function farAhead(ctx, m) {
-  const a = ctx.axis.heading(4000);
-  return new THREE.Vector3(Math.sin(a) * m, 0, Math.cos(a) * m);
 }
 
 function numberSign(n) {

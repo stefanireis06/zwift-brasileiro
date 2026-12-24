@@ -11,11 +11,11 @@ Simulador pessoal de corrida e bike indoor com cenários brasileiros em 3D, feit
 - `js/main.js`: telas, laço principal e câmera
 - `js/workout.js`: treino por trechos, + e −, meta de distância
 - `js/runner.js`: personagem e animação de corrida
-- `js/scenes/`: cenários (10 rotas + Niterói ao pôr do sol, `niteroi.js`, pelo GPX do Strava)
+- `js/scenes/`: cenários (10 rotas + Niterói ao pôr do sol, `niteroi.js`); traçados reais em `tracados.js` e `niteroi-mapa.js`
 - `js/pixel.js`: visual 16-bit (imagem pequena ampliada, paleta, traço perto, placas nítidas por cima)
 - `js/wakelock.js`: mantém a tela ligada
 - `sw.js`: cache para abrir offline
 
 ## Créditos
 
-A posição das pontes, estações e parques da Ciclovia do Rio Pinheiros vem do [OpenStreetMap](https://www.openstreetmap.org/copyright), © colaboradores do OpenStreetMap (ODbL).
+Os traçados e a posição dos marcos de Niterói, Centro de SP, Ibirapuera, Ipanema, Salvador, Lagoa, Aterro, Paineiras, Graciosa e Ciclovia do Rio Pinheiros vêm do [OpenStreetMap](https://www.openstreetmap.org/copyright), © colaboradores do OpenStreetMap (ODbL). O relevo de Niterói vem do [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (SRTM).

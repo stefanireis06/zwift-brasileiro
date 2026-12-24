@@ -1,4 +1,5 @@
-import { IBIRAPUERA, IBIRAPUERA_CONTROL } from './ibirapuera.js';
+import { IBIRAPUERA } from './ibirapuera.js';
+import { IBIRA } from './tracados.js';
 import { CENTRO } from './centro.js';
 import { SALVADOR } from './salvador.js';
 import { IPANEMA } from './ipanema.js';
@@ -12,7 +13,7 @@ import { NITEROI } from './niteroi.js';
 
 // Catálogo: 5 cenários de corrida e 6 de bike.
 export const SCENES = [
-  { ...IBIRAPUERA, goalKm: 5, shape: IBIRAPUERA_CONTROL, short: 'voltas no parque' },
+  { ...IBIRAPUERA, goalKm: 5, shape: IBIRA, short: 'voltas no parque' },
   CENTRO,
   IPANEMA,
   PAINEIRAS,

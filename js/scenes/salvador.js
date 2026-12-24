@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.min.js';
+import { SALVADOR as AXIS } from './tracados.js';
 import { buildCorridor, lambert, geo } from './corridor.js';
 import { CASAS, PREDIOS_ORLA, igreja } from './marcos2.js';
 import { buildings, palms, lamps, street, umbrellas, shrubs, placeAt, box, mound } from './props.js';
@@ -6,31 +7,30 @@ import { mat, bx } from './arch.js';
 import { morroCristo } from './marcos4.js';
 import { forte, casaIemanja as casaVox, tree, casa, pronto } from './marcos3.js';
 
-// Orla de Salvador: do Porto da Barra, contornando o Farol, pela Av. Oceânica até o Rio Vermelho (5,5 km)
-// e volta. O mar fica sempre à direita na ida; à esquerda, casario colorido e prédios da orla.
-const AXIS = [[-120, -720], [-40, -330], [0, 0], [380, 90], [900, 50], [1500, 130], [2200, 70], [2900, 190], [3500, 150], [4150, 40], [4800, -50], [5300, -130]];
+// Orla de Salvador: do Porto da Barra, contornando o Farol, pela Av. Oceânica até o Rio Vermelho (5,6 km)
+// e volta. Traçado e marcos nas posições do OpenStreetMap. O mar fica sempre à direita na ida; à esquerda, casario colorido e prédios da orla.
 
 export const SALVADOR = {
   id: 'salvador',
   name: 'Orla de Salvador',
   mode: 'run',
-  lapKm: 11,
+  lapKm: 11.2,
   hora: 'tarde dourada',
   goalKm: 6,
   short: 'idas e voltas',
-  meta: 'Barra ao Rio Vermelho, 11 km ida e volta',
+  meta: 'Barra ao Rio Vermelho, 11,2 km ida e volta',
   shape: AXIS,
   closedShape: false,
   build: (scene) => buildCorridor(scene, spec()),
 };
 
 // trecho do Farol fica livre de prédios (o forte ocupa a ponta)
-const clear = (s, side) => (s > 430 && s < 900) || (side < 0 && s < 380) || (s > 5150 && s < 5500 && side < 0) || (side > 0 && s > 5415);
+const clear = (s, side) => (s > 740 && s < 1080) || (side > 0 && s > 5520);
 
 function spec() {
   return {
     seed: 71,
-    oneWay: 5500,
+    oneWay: 5603,
     points: AXIS,
     lane: 2.4,
     palette: { sky: '#3fa2ea', horizon: '#ffeecb', fog: '#f6e6c6', ground: '#d8c59c', sun: '#ffe2a6', hemiSky: '#fff4dc', hemiGround: '#d2b47a' },
@@ -59,35 +59,38 @@ function spec() {
       baianas(),
     ],
     landmarks: [
-      { name: 'Porto da Barra', s: 120, build: (ctx, s) => {
+      { name: 'Porto da Barra', s: 154, build: (ctx, s) => {
         // Forte de Santa Maria, pequeno, na ponta da praia
         const g = pronto(forte({ r: 16, h: 5, seed: 131 }));
-        placeAt(ctx, g, s + 160, -62);
+        placeAt(ctx, g, s, -66);
         const boat = saveiro('#e8735a');
-        placeAt(ctx, boat, s + 40, -120, -0.1);
+        placeAt(ctx, boat, s + 90, -120, -0.1);
         const boat2 = saveiro('#3f7fbf');
-        placeAt(ctx, boat2, s - 30, -170, -0.1).rotation.y += 0.8;
+        placeAt(ctx, boat2, s + 40, -170, -0.1).rotation.y += 0.8;
       } },
-      { name: 'Farol da Barra', s: 650, build: (ctx, s) => {
-        placeAt(ctx, pronto(forte({ r: 34, h: 7, farol: true })), s, -52);
+      { name: 'Farol da Barra', s: 897, build: (ctx, s) => {
+        placeAt(ctx, pronto(forte({ r: 34, h: 7, farol: true })), s, -60);
       } },
-      { name: 'Cristo da Barra', s: 1400, build: (ctx, s) => {
-        placeAt(ctx, morroCristo(), s, -40);
+      { name: 'Cristo da Barra', s: 1862, build: (ctx, s) => {
+        placeAt(ctx, morroCristo(), s, -46);
       } },
-      { name: 'Pedras de Ondina', s: 2900, build: (ctx, s) => {
+      { name: 'Praia de Ondina', s: 3480, build: (ctx, s) => {
         for (const [ds, lat, r, h] of [[-20, -70, 14, 7], [10, -88, 20, 9], [40, -66, 10, 5], [70, -95, 16, 8]]) {
           const m = mound(r, h, '#5e5850', 1, 0.8);
           placeAt(ctx, m, s + ds, lat, -0.4);
         }
       } },
-      { name: 'Morro da Paciência', s: 4300, build: (ctx, s) => {
-        const m = mound(120, 46, '#5f8f4a', 2, 0.8);
-        placeAt(ctx, m, s, 150, -1);
+      { name: 'Alto da Sereia', s: 4547, build: (ctx, s) => {
+        // casinhas coloridas no morrinho de pedra entre a avenida e o mar
+        const m = mound(62, 15, '#5f8f4a', 2, 0.8);
+        placeAt(ctx, m, s, -82, -1);
         const cs = CASAS().map((v) => v.mesh(true));
-        for (let i = 0; i < 9; i++) placeAt(ctx, cs[i % cs.length].clone(), s - 60 + i * 14, 72 + (i % 2) * 14, 3 + (i % 3) * 3).rotation.y += Math.PI;
+        for (let i = 0; i < 12; i++) placeAt(ctx, cs[i % cs.length].clone(), s - 42 + (i % 6) * 14 + (i > 5 ? 5 : 0), i > 5 ? -70 : -50, i > 5 ? 13 : 9.5);
+        for (const [ds, lat, r, h] of [[-40, -118, 14, 6], [0, -128, 18, 8], [38, -116, 12, 6]]) placeAt(ctx, mound(r, h, '#5e5850', 1, 0.8), s + ds, lat, -0.4);
       } },
-      { name: 'Casa de Iemanjá', s: 5250, build: (ctx, s) => placeAt(ctx, casaIemanja(), s, -30) },
-      { name: 'Largo de Santana', s: 5440, both: false, build: (ctx, s) => placeAt(ctx, largoSantana(), s + 20, 40) },
+      { name: 'Praia da Paciência', s: 4970, build: () => {} },
+      { name: 'Casa de Iemanjá', s: 5490, build: (ctx, s) => placeAt(ctx, casaIemanja(), s, -30) },
+      { name: 'Largo de Santana', s: 5555, both: false, build: (ctx, s) => placeAt(ctx, largoSantana(), s + 20, 40) },
     ],
   };
 }

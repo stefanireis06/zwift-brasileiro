@@ -20,7 +20,7 @@ export const RASTRO = {
   hora: 'nascer do sol',
   goalKm: 24,
   short: 'idas e voltas',
-  meta: 'Lauro Müller ao Mirante, 24 km ida e volta',
+  meta: 'do km 12 ao Mirante, 24 km ida e volta',
   shape: AXIS,
   closedShape: false,
   build: (scene) => buildCorridor(scene, spec()),
@@ -51,7 +51,7 @@ function spec() {
       { from: -44, to: -1400, y: -38, step: 24, material: new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#dfe8ee', emissiveIntensity: 0.55, transparent: true, opacity: 0.62, depthWrite: false }) },
     ],
     props: [
-      street(rochedos, { key: 'rochedos', front: 13.4, sides: [1], salt: 3, loose: true, reach: 95, skip: (s) => s < 235 || (s > 3181 && s < 3212) }),
+      street(rochedos, { key: 'rochedos', front: 13.4, sides: [1], salt: 3, loose: true, reach: 95, skip: (s) => s < 235 || (s > 10659 && s < 10692) }),
       guardrail(),
       araucarias({ every: 12, offset: [22, 60], sides: [1], prob: 0.55 }),
       
@@ -59,17 +59,18 @@ function spec() {
       shrubs({ every: 4, offset: [5, 7.5], sides: [1], prob: 0.6, colors: ['#e9d8f0', '#f2c84b', '#f4f1e6', '#c9a3e0'], size: [0.5, 0.9] }),
     ],
     landmarks: [
-      { name: 'Lauro Müller', s: 120, build: (ctx, s) => {
+      { name: 'Mirante do 12', fact: 'faltam 12 km até o alto', s: 120, build: (ctx, s) => {
         const vs = vila([['#f2e2c4', '#5f7f6a', 1], ['#e8866c', '#4a5f6a', 2], ['#8fc0d8', '#f4eedd', 1], ['#f6efdc', '#8a5a3c', 2], ['#a6cf96', '#3f5f7a', 1]]).map((v) => v.mesh(true));
         for (let i = 0; i < 10; i++) placeAt(ctx, vs[i % 5].clone(), s - 95 + i * 15, 15 + (i % 2) * 2).rotation.y += Math.PI;
+        placeAt(ctx, mirante({ W: 18, D: 9 }).mesh(true), s, -11).rotation.y += Math.PI;
       } },
-      { name: 'Cascata da Serra', s: 3200, build: (ctx, s) => {
+      { name: 'Cascata da Serra', s: 10680, build: (ctx, s) => {
         // queda d'água descendo o paredão
         placeAt(ctx, pronto(cascata()), s, 15).rotation.y += Math.PI;
         const pool = new THREE.Mesh(new THREE.CircleGeometry(6, 16).rotateX(-Math.PI / 2), lambert('#7fc3cc'));
         placeAt(ctx, pool, s, 10, 0.05);
       } },
-      { name: 'Curvas da Serra', s: 6400, build: () => {} },
+      { name: 'Curvas da Serra', s: 8600, build: () => {} },
       { name: 'Mirante da Serra', s: 11900, both: false, build: (ctx, s) => {
         placeAt(ctx, mirante({ W: 26, D: 13 }).mesh(true), s, -11).rotation.y += Math.PI;
       } },

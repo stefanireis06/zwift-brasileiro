@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three.min.js';
 import { facadeMat } from './facade.js';
 import { mat, bx, glassMat as ribbonGlass } from './arch.js';
 import { LoopRoute } from '../route.js';
+import { IBIRA, IBIRA_LAGO, IBIRA_MARQUISE } from './tracados.js';
 import { swayMaterial } from '../look.js';
 import { mulberry32, pointInPolygon, makeSky, noise2, lumpyGeometry } from './common.js';
 import { QUALITY } from '../look.js';
@@ -11,7 +12,8 @@ import { CLIMA } from '../clima.js';
 import { Vox, NIGHT, voxMat, lampModern, bench, bush, cafe, stall } from './vox.js';
 import { placa } from './marcos3.js';
 
-// Parque do Ibirapuera, estilizado: volta de 5 km ao redor do lago.
+// Parque do Ibirapuera, volta real de 3,5 km: a ciclovia em torno do lago, a Marquise e a Bienal.
+// Traçado, lago, contorno da Marquise e posição dos prédios vêm do OpenStreetMap.
 // Referência visual: Street View da beira do lago (gramado descendo até a água,
 // chorões, copas grandes com sombra pintada no chão) e a Marquise (laje larga
 // e baixa sobre uma floresta de pilares finos).
@@ -19,16 +21,10 @@ export const IBIRAPUERA = {
   id: 'ibirapuera',
   name: 'Parque Ibirapuera',
   mode: 'run',
-  lapKm: 5,
+  lapKm: 3.5,
   hora: 'manhã no parque',
   build: buildIbirapuera,
 };
-
-export const IBIRAPUERA_CONTROL = [
-  [0, 0], [180, -40], [380, -20], [560, 60], [690, 200], [720, 380],
-  [650, 560], [520, 690], [330, 760], [150, 720], [20, 600], [-90, 480],
-  [-200, 400], [-300, 270], [-280, 120], [-150, 40],
-];
 
 const PALETTE = {
   skyTop: '#58ace6',
@@ -52,7 +48,7 @@ const PALETTE = {
 const SUN = [-0.55, 0.7, 0.42];
 export function buildIbirapuera(scene) {
   const rand = mulberry32(20261220);
-  const route = new LoopRoute(IBIRAPUERA_CONTROL, 5000);
+  const route = new LoopRoute(IBIRA, 3526);
   const group = new THREE.Group();
   scene.add(group);
 
@@ -77,10 +73,7 @@ export function buildIbirapuera(scene) {
     const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
     return [cx + (dx / d) * (d + 120), cz + (dz / d) * (d + 120)];
   });
-  const lake = pts.filter((_, i) => i % 6 === 0).map(([x, z], i) => {
-    const k = 0.42 + 0.06 * Math.sin(i * 0.9) + 0.03 * Math.sin(i * 2.3);
-    return [cx + (x - cx) * k, cz + (z - cz) * k];
-  });
+  const lake = IBIRA_LAGO[0];
 
   // Chão único com cor por vértice: grama manchada no parque, cidade fora dele
   group.add(makeGround(cx, cz, maxR, parkOutline, lake));
@@ -103,54 +96,52 @@ export function buildIbirapuera(scene) {
   const at = (d, off) => route.sideOffset(d, off);
 
   const oca = makeOca();
-  oca.position.copy(at(620, 66));
-  oca.lookAt(at(620, 0));
+  oca.position.set(263, 0, -235);
+  oca.lookAt(330, 0, -150);
   oca.rotateY(-Math.PI / 2);
   group.add(oca);
   mark('Oca', oca);
   landmarks.push({ p: oca.position, r: 44 });
 
-  landmarks.push(...addMarquise(group, route, 860, 1500, 34));
+  landmarks.push(...addMarquise(group, IBIRA_MARQUISE));
 
   const auditorio = makeAuditorio();
-  auditorio.position.copy(at(1680, 62));
-  auditorio.lookAt(route.sideOffset(1680, 0));
+  auditorio.position.set(148, 0, -383);
+  auditorio.lookAt(410, 0, -190);
   group.add(auditorio);
   mark('Auditório Ibirapuera', auditorio);
   landmarks.push({ p: auditorio.position, r: 38 });
 
   const obelisco = makeObelisco();
-  obelisco.position.copy(at(3300, -70));
+  obelisco.position.set(328, 0, -471);
   group.add(obelisco);
   mark('Obelisco', obelisco);
   landmarks.push({ p: obelisco.position, r: 20 });
 
   // Prédios dentro do parque, alinhados à pista
-  const place = (obj, d, off) => {
-    obj.position.copy(at(d, off));
-    const t = new THREE.Vector3();
-    route.sample(d, new THREE.Vector3(), t);
-    obj.rotation.y = Math.atan2(t.x, t.z);
-    group.add(obj);
-    return obj;
+  const place = (obj, x, z, rot) => { obj.position.set(x, 0, z); obj.rotation.y = rot; group.add(obj); return obj; };
+  // prédio comprido: círculos ao longo dele para as árvores não entrarem
+  const blockAlong = (x, z, rot, len, r) => {
+    for (let k = -len / 2; k <= len / 2; k += r) landmarks.push({ p: new THREE.Vector3(x + Math.sin(rot) * k, 0, z + Math.cos(rot) * k), r });
   };
-  const blockAlong = (d0, d1, off, r) => {
-    for (let d = d0; d <= d1; d += r) landmarks.push({ p: at(d, off), r });
-  };
-  mark('MAM', place(makeMAM(), 960, 30));
-  const skate = place(makeSkate(rand), 1160, 30);
+  mark('MAM', place(makeMAM(), 236, -122, 0.86));
+  const skate = place(makeSkate(rand), 78, -240, 1.2);
   boxes['Pista de skate da Marquise'] = new THREE.Box3().setFromCenterAndSize(skate.position.clone().setY(2.5), new THREE.Vector3(20, 5, 20));
-  mark('Museu Afro Brasil', place(makeAfro(), 1400, 74));
-  blockAlong(1360, 1440, 74, 30);
-  mark('Pavilhão da Bienal', place(makeBienal(), 2150, 95));
-  blockAlong(2020, 2280, 95, 40);
-  const planetario = place(makePlanetario(), 2800, -50);
+  mark('Museu Afro Brasil', place(makeAfro(), -122, -566, 2.16));
+  blockAlong(-122, -566, 2.16, 80, 26);
+  mark('Pavilhão das Culturas Brasileiras', place(makeAfro(), -185, -365, 0.75));
+  blockAlong(-185, -365, 0.75, 80, 26);
+  const jp = place(makeJapones(), -388, -324, -1.75);
+  mark('Pavilhão Japonês', jp);
+  landmarks.push({ p: jp.position, r: 26 });
+  mark('Pavilhão da Bienal', place(makeBienal(), 347, -57, -0.91));
+  blockAlong(347, -57, -0.91, 250, 34);
+  const planetario = place(makePlanetario(), -298, -496, 0);
   mark('Planetário', planetario);
   landmarks.push({ p: planetario.position, r: 30 });
 
   const fountain = makeFountain();
-  const fp = lake[Math.floor(lake.length * 0.3)];
-  fountain.position.set(cx + (fp[0] - cx) * 0.5, 0, cz + (fp[1] - cz) * 0.5);
+  fountain.position.set(-400, 0, -215);
   group.add(fountain);
 
   addSkyline(group, rand, cx, cz, maxR + 300, maxR + 900);
@@ -158,7 +149,7 @@ export function buildIbirapuera(scene) {
   addPieces(group, route, rand);
 
   // Árvores
-  const alleys = [[620, 66], [960, 30], [1160, 30], [1400, 74], [1680, 62], [2150, 95], [2800, -50], [3300, -70]].map(([d, o]) => [at(d - 16, 0), at(d, o)]);
+  const alleys = [[330, -388, -324], [360, -400, -215], [985, -298, -496], [905, -122, -566], [1065, -185, -365], [1985, 148, -383], [2220, 400, -80], [1435, 78, -240], [1690, 236, -122], [1860, 263, -235], [2070, 328, -471]].flatMap(([d, x, z]) => [d - 26, d - 10, d + 4].map((e) => [at(e, 0), new THREE.Vector3(x, 0, z)]));
   const blocked = (x, z, margin = 0) => {
     if (pointInPolygon(x, z, lake)) return true;
     for (const [a, b] of alleys) { // caminho livre entre a pista e o marco
@@ -189,11 +180,14 @@ export function buildIbirapuera(scene) {
   }
   // Chorões na margem do lago
   for (let i = 0; i < lake.length; i++) {
-    if (rand() < 0.45) continue;
-    const [x, z] = lake[i];
-    const out = 1.07 + rand() * 0.05;
-    const p = new THREE.Vector3(cx + (x - cx) * out, 0, cz + (z - cz) * out);
-    if (!nearRoute(pts, p.x, p.z, 7)) trees.push({ p, kind: 'willow' });
+    const [x, z] = lake[i], [x2, z2] = lake[(i + 1) % lake.length], L = Math.hypot(x2 - x, z2 - z);
+    for (let k = rand() * 30; k < L; k += 24 + rand() * 30) {
+      const u = k / L, o = 5 + rand() * 4;
+      for (const e of [-1, 1]) {
+        const p = new THREE.Vector3(x + (x2 - x) * u + ((z2 - z) / L) * o * e, 0, z + (z2 - z) * u - ((x2 - x) / L) * o * e);
+        if (!blocked(p.x, p.z, 0) && !nearRoute(pts, p.x, p.z, 8)) trees.push({ p, kind: 'willow' });
+      }
+    }
   }
   const canopy = addTrees(group, rand, trees);
 
@@ -201,8 +195,8 @@ export function buildIbirapuera(scene) {
     route,
     minimap: pts.filter((_, i) => i % 4 === 0),
     landmarks: [
-      ['Oca', 620, 'pavilhão de Niemeyer, 1954'], ['MAM', 960, 'debaixo da Marquise'], ['Pista de skate da Marquise', 1160], ['Museu Afro Brasil', 1400],
-      ['Auditório Ibirapuera', 1680, 'a labareda vermelha é de Tomie Ohtake'], ['Pavilhão da Bienal', 2150, '250 metros de fachada'], ['Planetário', 2800], ['Obelisco', 3300, '72 metros de altura'],
+      ['Pavilhão Japonês', 330, 'do outro lado do lago'], ['Museu Afro Brasil', 880], ['Planetário', 985], ['Pavilhão das Culturas Brasileiras', 1080],
+      ['Pista de skate da Marquise', 1435], ['MAM', 1680, 'debaixo da Marquise'], ['Oca', 1850, 'pavilhão de Niemeyer, 1954'], ['Auditório Ibirapuera', 1990, 'a labareda vermelha é de Tomie Ohtake'], ['Obelisco', 2075, '72 metros de altura'], ['Pavilhão da Bienal', 2230, '250 metros de fachada'],
     ].map(([name, d, fact]) => ({ name, d, fact, box: boxes[name] })),
     update(t, d = 0) {
       fountain.userData.update(t);
@@ -314,40 +308,38 @@ function addKmMarkers(group, route) {
 }
 
 // Marquise: laje larga e baixa, com várias fileiras de pilares finos
-function addMarquise(group, route, d0, d1, offset) {
-  const mat = new THREE.MeshLambertMaterial({ color: PALETTE.white });
-  const under = new THREE.MeshLambertMaterial({ color: '#cfccc2' });
-  const step = 12, width = 26, rows = 4;
-  const count = Math.ceil((d1 - d0) / step);
-  const slabs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.55, width), mat, count);
-  const floor = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.06, width + 2), under, count);
-  const pillars = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.22, 3.6, 8), mat, count * rows);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-  const blocks = [];
-  const wob = (i) => 14 * Math.sin(i * 0.28);
-  for (let i = 0; i < count; i++) {
-    const d = d0 + i * step;
-    const a = route.sideOffset(d, offset + wob(i));
-    const b = route.sideOffset(d + step, offset + wob(i + 1));
-    const mid = a.clone().add(b).multiplyScalar(0.5);
-    const len = a.distanceTo(b) + 0.4;
-    const ang = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2;
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang);
-    s.set(len, 1, 1);
-    m.compose(mid.clone().setY(3.85), q, s);
-    slabs.setMatrixAt(i, m);
-    m.compose(mid.clone().setY(0.11), q, s);
-    floor.setMatrixAt(i, m);
-    const across = new THREE.Vector3(Math.sin(ang + Math.PI / 2), 0, Math.cos(ang + Math.PI / 2));
-    for (let r = 0; r < rows; r++) {
-      const o = (r / (rows - 1) - 0.5) * (width - 4);
-      m.makeTranslation(mid.x + across.x * o, 1.8, mid.z + across.z * o);
-      pillars.setMatrixAt(i * rows + r, m);
-    }
-    blocks.push({ p: mid, r: width / 2 + 2 });
+function addMarquise(group, contorno) {
+  const forma = new THREE.Shape(contorno.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const laje = new THREE.Mesh(new THREE.ExtrudeGeometry(forma, { depth: 0.55, bevelEnabled: false }).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: PALETTE.white }));
+  laje.position.y = 3.6;
+  const piso = new THREE.Mesh(new THREE.ShapeGeometry(forma).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#cfccc2' }));
+  piso.position.y = 0.12;
+  // malha de pilares finos dentro do contorno
+  const p = [], dentro = (x, z, f) => [[0, 0], [f, 0], [-f, 0], [0, f], [0, -f]].every(([a, b]) => pointInPolygon(x + a, z + b, contorno)), blocks = [];
+  for (let x = -160; x < 310; x += 7) for (let z = -560; z < -40; z += 7) {
+    if (dentro(x, z, 1.6)) p.push([x, z]);
+    if (x % 3 === 0 && pointInPolygon(x, z, contorno)) blocks.push({ p: new THREE.Vector3(x, 0, z), r: 16 });
   }
-  group.add(slabs, floor, pillars);
+  const pilares = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.22, 3.6, 8), laje.material, p.length), m = new THREE.Matrix4();
+  p.forEach(([x, z], i) => pilares.setMatrixAt(i, m.makeTranslation(x, 1.8, z)));
+  group.add(laje, piso, pilares);
   return blocks;
+}
+
+// Pavilhão Japonês, na margem do lago: base de pedra, varanda de madeira e telhado escuro de beiral largo. Frente em +x
+function makeJapones() {
+  const v = new Vox(311), m = '#7a5236', t = ['#4a4a4c', '#56565a', '#404044'];
+  v.add(0, 0, 0, 24, 0.9, 32, '#a9a294'); v.add(0, 0.9, 0, 21, 0.4, 29, '#9a7048');
+  for (const [z, w, d, h] of [[-5, 15, 17, 3.4], [9, 12, 10, 3]]) {
+    v.add(0, 1.3, z, w, h, d, '#f4eedd');
+    for (const e of [-1, 1]) for (let i = 0; i <= d / 2; i++) v.add(e * (w / 2 + 0.05), 1.3, z - d / 2 + i * 2, 0.25, h, 0.3, m);
+    for (const e of [-1, 1]) v.add(e * (w / 2 + 0.05), 1.3 + h * 0.62, z, 0.22, 0.22, d, m);
+    for (let k = 0; k < 7; k++) v.add(0, 1.3 + h + k * 0.5, z, (w + 6) * (1 - k * 0.125), 0.52, d + 5 - k * 1.1, t[k % 3]);
+    v.add(0, 1.3 + h + 3.5, z, 0.7, 0.6, d - 1, '#33333a');
+  }
+  const g = new THREE.Group();
+  g.add(v.mesh(true));
+  return g;
 }
 
 // Oca: cúpula branca lisa, escotilhas redondas na base, rampa de entrada e anel de piso. Frente em +x
@@ -709,10 +701,10 @@ function makeBienal() {
   bx(g, 12, 2, 22, whiteShade, 0, GF + 3 * FH + 1.6, 60);
   // marquise de entrada (laje fina sobre colunas esbeltas) saindo para o lado da pista
   for (const sx of [-1, 1]) {
-    bx(g, 22, 0.5, 14, white, sx * (W / 2 + 11), GF - 0.6, -8);
+    bx(g, 10, 0.5, 14, white, sx * (W / 2 + 5), GF - 0.6, -8);
     for (const dz of [-5, 5]) {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, GF - 0.6, 8), white);
-      c.position.set(sx * (W / 2 + 19), (GF - 0.6) / 2, -8 + dz);
+      c.position.set(sx * (W / 2 + 8.5), (GF - 0.6) / 2, -8 + dz);
       g.add(c);
     }
   }

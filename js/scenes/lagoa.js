@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.min.js';
+import { LAGOA as AXIS, LAGOA_AGUA } from './tracados.js';
 import { buildCorridor, Axis, lambert, geo } from './corridor.js';
 import { buildings, trees, palms, lamps, people, street, placeAt, box, mound, cristo, longe, M } from './props.js';
 import { PREDIOS_ORLA } from './marcos2.js';
@@ -6,13 +7,9 @@ import { estadioRemo, rochedos, pronto, placa, tree, telhado } from './marcos3.j
 import { Vox, bush } from './vox.js';
 import { mat, bx, windowRow, hipRoof, tileMat } from './arch.js';
 
-// Lagoa Rodrigo de Freitas: volta de 7,5 km pela ciclovia, com a água sempre de um lado
-// e o Cristo no alto do Corcovado. Contorno estilizado.
-const AXIS = [
-  [0, 0], [420, -180], [900, -220], [1350, -60], [1600, 260], [1560, 700],
-  [1300, 1060], [880, 1260], [420, 1200], [80, 980], [-140, 620], [-160, 260],
-];
-const LAP = 7500;
+// Lagoa Rodrigo de Freitas: volta de 7,5 km pela ciclovia, com a água sempre à esquerda
+// e o Cristo no alto do Corcovado. Traçado, espelho d'água e marcos do OpenStreetMap; morros nas posições reais.
+const LAP = 7524;
 
 export const LAGOA = {
   id: 'lagoa',
@@ -70,11 +67,11 @@ function spec() {
       trees({ every: 12, offset: [5, 8], sides: [OUT], prob: 0.7, size: [2.6, 4], salt: 14 }),
       lamps({ every: 40, offset: [3.4, 3.4], sides: [OUT], height: 6 }),
       street(PREDIOS_ORLA, { key: 'orla', front: 31.6, sides: [OUT], skip: clear(OUT), salt: 46, reach: 130 }),
-      buildings({ every: 34, offset: [70, 140], h: [20, 48], colors: cityCols, sides: [OUT], salt: 15, styles: ['balcony', 'band'], skip: (s) => s > 3500 && s < 3910 }),
+      buildings({ every: 34, offset: [70, 140], h: [20, 48], colors: cityCols, sides: [OUT], salt: 15, styles: ['balcony', 'band'], skip: (s) => s > 3330 && s < 3710 }),
     ],
     landmarks: [
-      { name: 'Parque dos Patins', s: 300, build: (ctx, s) => placeAt(ctx, patins(IN), s, IN * 3.4) },
-      { name: 'Estádio de Remo', s: 1400, build: (ctx, s) => {
+      { name: 'Parque dos Patins', s: 90, build: (ctx, s) => placeAt(ctx, patins(IN), s, IN * 9) },
+      { name: 'Estádio de Remo', s: 850, build: (ctx, s) => {
         const g = placeAt(ctx, pronto(estadioRemo()), s, IN * 32);
         if (IN > 0) g.rotation.y += Math.PI; // na beira d'água, arquibancada virada para a raia
         // raias de remo na água, com boias
@@ -95,8 +92,19 @@ function spec() {
           placeAt(ctx, r, s + 53 + i * 1.9, IN * 80, 0.6);
         }
       } },
-      { name: 'Vista do Cristo', fact: 'o Corcovado do outro lado da água', s: 2080 },
-      { name: 'Pedalinhos', s: 2600, build: (ctx, s) => {
+      { name: 'Ilha dos Caiçaras', s: 1417, build: (ctx) => {
+        // clube numa ilhota ligada à margem: gramado, muro de pedra, coqueiros e a sede branca
+        const x = -2161, z = -945, g = new THREE.Group(), ilha = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.03, 1.1, 40), lambert('#79a453')), muro = new THREE.Mesh(new THREE.CylinderGeometry(1.01, 1.05, 0.9, 40), lambert('#b9b2a2'));
+        ilha.scale.set(84, 1, 52); muro.scale.set(84, 1, 52); ilha.position.y = 0.4; muro.position.y = 0.4;
+        const v = new Vox(171);
+        for (const [a, w, h] of [[-26, 22, 7], [4, 30, 5], [36, 18, 6.5]]) { v.add(a, 0.9, 0, w, h, 14, '#f4efe2'); v.add(a, 0.9 + h, 0, w + 2, 0.6, 16, '#d9cfba'); for (const e of [-1, 1]) for (let i = 0; i < w / 4; i++) v.add(a - w / 2 + 2 + i * 4, 2.2, e * 7.1, 2.4, 2.6, 0.2, '#5d8494'); }
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283, t = tree(75 + (i % 4), 6 + (i % 3), 4).mesh(true); t.position.set(Math.cos(a) * 70, 0.9, Math.sin(a) * 40); g.add(t); }
+        g.add(ilha, muro, pronto(v));
+        g.position.set(x, 0, z);
+        ctx.group.add(g);
+      } },
+      { name: 'Vista do Cristo', fact: 'o Corcovado do outro lado da água', s: 4050 },
+      { name: 'Pedalinhos', s: 3178, build: (ctx, s) => {
         const pier = box(4, 0.4, 30, lambert('#8a6b4a'));
         placeAt(ctx, pier, s, IN * 20, 0).rotation.y += Math.PI / 2;
         for (let i = 0; i < 9; i++) {
@@ -105,7 +113,7 @@ function spec() {
           sw.rotation.y += i * 0.9;
         }
       } },
-      { name: 'Parque da Catacumba', at: [OUT * 40, 30], s: 3700, build: (ctx, s) => {
+      { name: 'Parque da Catacumba', at: [OUT * 40, 30], s: 3500, build: (ctx, s) => {
         // morro coberto de Mata Atlântica do lado de fora, com o portão do parque
         const hill = mound(190, 135, '#4f7f42', 3, 0.85);
         placeAt(ctx, hill, s, OUT * 262, -2);
@@ -122,56 +130,44 @@ function spec() {
         g.add(n);
         if (OUT > 0) placeAt(ctx, g, s, OUT * 29).rotation.y += Math.PI; else placeAt(ctx, g, s, OUT * 29);
       } },
-      { name: 'Corte do Cantagalo', s: 4700, build: (ctx, s) => {
+      { name: 'Corte do Cantagalo', s: 3040, build: (ctx, s) => {
         // paredão de pedra cortado ao lado da avenida, com mata nas saliências e no alto
         const rocks = rochedos(['#8a8680', '#7b7873', '#989289', '#6f6d6b', '#a29a8c', '#837c72']);
         for (let i = 0; i < 9; i++) placeAt(ctx, pronto(rocks[(i * 2) % 5]), s - 54 + i * 13.4, OUT * (30 + (i % 3) * 1.6)).rotation.y += OUT > 0 ? Math.PI : 0;
       } },
-      { name: 'Clube Piraquê', s: 6000, build: (ctx, s) => {
+      { name: 'Clube Piraquê', s: 6826, build: (ctx, s) => {
         // o clube fica na beira da lagoa, entre a ciclovia e a água (lado de dentro)
         const g = placeAt(ctx, piraque(), s, IN * 14);
         if (IN < 0) g.rotation.y += Math.PI;
       } },
     ],
     decor(ctx) {
-      // espelho d'água: polígono do contorno puxado para dentro
-      const pts = [];
-      for (let i = 0; i < 160; i++) {
-        const p = ctx.axis.at((i / 160) * ctx.axis.length, IN * 14);
-        pts.push(new THREE.Vector2(p.x, -p.z));
-      }
+      // espelho d'água com o contorno real
+      const pts = LAGOA_AGUA.map(([x, z]) => new THREE.Vector2(x, -z));
       const water = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts)).rotateX(-Math.PI / 2), lambert('#3f8fa6', { emissive: '#0b3a4a', emissiveIntensity: 0.35 }));
-      water.position.y = -0.2;
+      water.position.y = 0.012;
       ctx.group.add(water);
 
       // centro da lagoa, para posicionar as montanhas em volta
       const c = new THREE.Vector3();
       for (const p of pts) c.add(new THREE.Vector3(p.x, 0, -p.y));
       c.divideScalar(pts.length);
-      const around = (ang, dist) => new THREE.Vector3(c.x + Math.cos(ang) * dist, 0, c.z + Math.sin(ang) * dist);
-      const ar = '#b78fae';
-      const corc = longe(mound(560, 560, '#3f5f37', 2, 0.8), ar, 0.35);
-      corc.position.copy(around(2.08, 1650));
-      const cr = longe(cristo(7), '#ffd0b0');
-      cr.position.copy(corc.position).setY(552);
-      cr.lookAt(c.x, 552, c.z);
-      ctx.vistas = { 'Vista do Cristo': corc.position.clone().setY(640) };
-      const dois = longe(mound(220, 360, '#4f6b44', 2, 0.8), ar, 0.4);
-      dois.position.copy(around(-0.4, 2400));
-      const dois2 = longe(mound(190, 310, '#56744a', 2, 0.8), ar, 0.45);
-      dois2.position.copy(around(-0.2, 2700));
-      const ring = [[1.2, 2200, 300], [3.4, 2300, 260], [4.4, 2500, 380], [0.6, 2700, 240]].map(([a, d, h]) => {
-        const m = longe(mound(h * 2, h, '#4a6a40', 2, 0.85), ar, 0.5);
-        m.position.copy(around(a, d));
-        return m;
-      });
+      const ar = '#b78fae', em = (m, x, z, y = 0) => { m.position.set(x, y, z); return m; };
+      const corc = em(longe(mound(620, 610, '#3f5f37', 2, 0.8), ar, 0.35), -2120, -3960);
+      const cr = em(longe(cristo(8), '#ffd0b0'), -2120, -3960, 602);
+      cr.lookAt(c.x, 602, c.z);
+      ctx.vistas = { 'Vista do Cristo': corc.position.clone().setY(690) };
+      const dois = em(longe(mound(430, 500, '#4f6b44', 2, 0.8), ar, 0.4), -5230, 480);
+      const dois2 = em(longe(mound(330, 330, '#56744a', 2, 0.8), ar, 0.45), -4760, 60);
+      // Cabritos, Cantagalo, São João, Sumaré, Gávea e a serra da Tijuca: [x, z, raio, altura]
+      const ring = [[-620, -2100, 420, 330], [-380, -1020, 260, 180], [580, -2820, 330, 200], [-3920, -4140, 900, 740], [-4940, -1500, 520, 280], [-9320, 60, 900, 820], [-6780, -2760, 900, 700]].map(([x, z, r, h], i) => em(longe(mound(r, h, '#4a6a40', 2, 0.85), ar, i > 2 ? 0.5 : 0.3), x, z));
       ctx.group.add(corc, cr, dois, dois2, ...ring);
     },
   };
 }
 
 function clear(out) {
-  return (s, side) => side === out && ((s > 200 && s < 420) || (s > 1300 && s < 1500) || (s > 3590 && s < 3820) || (s > 4500 && s < 4900) || (s > 5900 && s < 6100));
+  return (s, side) => side === out && (s < 210 || (s > 750 && s < 950) || (s > 3390 && s < 3620) || (s > 2930 && s < 3150) || (s > 6726 && s < 6926));
 }
 
 // Clube Piraquê (aproximado): sede modernista branca com faixas azuis e brises, térreo em pilotis,

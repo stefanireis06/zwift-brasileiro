@@ -13,7 +13,7 @@ const AXIS = [[0, 0], [-35, -140], [-51, -270], [-45, -406], [-26, -530], [0, -6
 const ONE = 10916;
 
 // Morro da Glória fica livre de prédios para a igreja aparecer
-const gloria = (s) => s > 8960 && s < 9290;
+const gloria = (s) => s > 9430 && s < 9760;
 
 export const ATERRO = {
   id: 'aterro',
@@ -74,7 +74,7 @@ function spec() {
     props: [
       palms({ every: 15, offset: [8, 10], sides: [-1], prob: 0.85, skip: (s) => !inR(s, COPA) }),
       umbrellas({ every: 8, offset: [16, 60], prob: 0.55, skip: (s) => !inR(s, COPA) }),
-      street(PREDIOS_ORLA, { key: 'orla', front: 30.6, sides: [1], salt: 47, skip: (s) => gloria(s) || (s > 2255 && s < 2345) || (s > 4930 && s < 5030), reach: 130 }),
+      street(PREDIOS_ORLA, { key: 'orla', front: 30.6, sides: [1], salt: 47, skip: (s) => gloria(s) || (s > 2255 && s < 2345) || (s > 5299 && s < 5399), reach: 130 }),
       buildings({ every: 30, offset: [70, 110], h: [30, 60], sides: [1], salt: 9, colors: cityCols, styles: ['balcony', 'band'], clearance: 30, skip: gloria }),
       street(PREDIOS_ORLA, { key: 'orla', front: 30.6, sides: [-1], salt: 48, skip: (s) => !inR(s, CITY), reach: 130 }),
       pieces(() => [quiosque('#2f8a7a'), quiosque('#d8583e')], { key: 'quiosque', every: 210, offset: [12, 12], sides: [-1], salt: 44, skip: (s) => !inR(s, COPA) }),
@@ -88,7 +88,7 @@ function spec() {
     landmarks: [
       { name: 'Praia de Copacabana', s: 80, build: () => {} },
       { name: 'Copacabana Palace', fact: 'de 1923', s: 2300, build: (ctx, s) => { placeAt(ctx, copaPalace(), s, 46).rotation.y += Math.PI; } },
-      { name: 'Praia de Botafogo', s: 4700, build: (ctx, s) => {
+      { name: 'Praia de Botafogo', s: 4850, build: (ctx, s) => {
         // redes de vôlei e futevôlei na areia, quiosques na calçada
         for (let i = 0; i < 4; i++) {
           const net = new THREE.Group();
@@ -98,8 +98,8 @@ function spec() {
         }
         ['#2f8a7a', '#d8583e', '#e0a83a'].forEach((c, i) => placeAt(ctx, quiosque(c).mesh(true), s - 80 + i * 80, -14));
       } },
-      { name: 'Botafogo Praia Shopping', s: 4980, build: (ctx, s) => placeAt(ctx, botafogoShopping(), s, 52) },
-      { name: 'Enseada de Botafogo', s: 5300, build: (ctx, s) => {
+      { name: 'Botafogo Praia Shopping', s: 5349, build: (ctx, s) => placeAt(ctx, botafogoShopping(), s, 52) },
+      { name: 'Enseada de Botafogo', s: 5750, build: (ctx, s) => {
         // a enseada cheia de veleiros e lanchas ancorados, com o Pão de Açúcar ao fundo
         for (let i = 0; i < 26; i++) {
           const b = sailboat(i);
@@ -108,19 +108,26 @@ function spec() {
         }
       } },
       { name: 'Praia do Flamengo', s: 7400, build: () => {} },
-      { name: 'Outeiro da Glória', s: 9120, build: (ctx, s) => {
+      { name: 'Monumento a Estácio de Sá', fact: 'fundador da cidade', s: 7120, build: (ctx, s) => {
+        // pirâmide de granito do Aterro, sobre uma praça de pedra
+        const g = new THREE.Group(), pir = new THREE.Mesh(new THREE.ConeGeometry(6.4, 17, 3).translate(0, 8.5, 0), lambert('#c9c2b4', { flatShading: true }));
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(19, 19, 0.4, 32), lambert('#ddd4c2')), deg = new THREE.Mesh(new THREE.CylinderGeometry(10, 10.6, 0.9, 32), lambert('#b8b0a0'));
+        deg.position.y = 0.6; pir.position.y = 1; g.add(base, deg, pir);
+        placeAt(ctx, g, s, -46);
+      } },
+      { name: 'Outeiro da Glória', s: 9590, build: (ctx, s) => {
         // Posição aproximada
         placeAt(ctx, outeiro(), s, 62).rotation.y += Math.PI;
       } },
-      { name: 'Marina da Glória', s: 9300, build: (ctx, s) => {
+      { name: 'Marina da Glória', s: 9337, build: (ctx, s) => {
         const pier = box(4, 0.6, 120, lambert('#c9bfa9'));
         placeAt(ctx, pier, s, -120, -0.1).rotation.y += Math.PI / 2;
         for (let i = 0; i < 12; i++) placeAt(ctx, sailboat(i + 3), s - 55 + i * 10, -112 - (i % 2) * 16, -0.2);
       } },
-      { name: 'Monumento aos Pracinhas', s: 9660, build: (ctx, s) => {
+      { name: 'Monumento aos Pracinhas', s: 9950, build: (ctx, s) => {
         placeAt(ctx, pronto(pracinhas()), s, -40);
       } },
-      { name: 'MAM Rio', s: 10500, build: (ctx, s) => {
+      { name: 'MAM Rio', s: 10478, build: (ctx, s) => {
         // bloco de vidro suspenso por pórticos em V
         placeAt(ctx, pronto(mamRio()), s, -46);
       } },

@@ -296,6 +296,12 @@ export function makeStream(group, axis, prop, seed, near, open = []) {
             }
             if (hit) continue;
           }
+          if (!prop.row && !prop.clearance) {
+            // planta, poste ou pessoa não cai no asfalto quando a rota faz curva fechada ou passa ao lado de si mesma
+            axis.at(s, lat0, pos);
+            const l = Math.abs(lat0);
+            if (near(pos.x, pos.z, s, l > 12 ? 9 : Math.min(l * 0.85, 6))) continue;
+          }
           const heading = axis.heading(s);
           const add = (part, dLat, y, dS, sx, sy, sz, rot = 0, color = null) => {
             if (!isNear && prop.parts[part].far) {
