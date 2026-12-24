@@ -31,6 +31,10 @@ export const NITEROI = {
 const INGA = [0, 1180], ICARAI = [1180, 2540], FROES = [2540, 4600], SAOF = [4600, 5400], PONTA = [5400, 5540], CHARITAS = [5540, 6560];
 const TUNNEL = [6828, 8092], CAFUBA = [8092, 8440], FAZ = [8440, 8720], ORLA = [8720, 11530], CANAL = [11530, 12450], ACURCIO = [12450, 15420];
 const inR = (s, ...l) => l.some(([a, b]) => s >= a && s < b);
+// piso de verdade, pelo mapa: faixa no asfalto da avenida, menos do túnel ao começo da orla, onde a ciclovia é separada e de concreto
+const CONC = [6702, 9614], RUA = [[0, CONC[0]], [CONC[1], ONE]];
+// onde o mapa tem ciclofaixa: linha branca separando dos carros
+const FAIXA = [[0, 455], [2596, 4511], [4609, 5553], [5880, CONC[0]], [CONC[1], ONE]];
 const FLECHAS = [470, 830], PRAIA = [ICARAI, SAOF, CHARITAS];
 const beach = (s) => inR(s, FLECHAS, ...PRAIA);
 // onde há casa entre a Estrada Fróes e o mar
@@ -44,8 +48,8 @@ function spec() {
   const tall = ['#efe2cf', '#e6d6c4', '#f1e9dc', '#dcd3c8', '#ead7bf', '#d9d0c6', '#f3dfc9'];
   const mata = ['#3f6a3a', '#4f7a40', '#5f8a48', '#6f8f4a', '#2f5a34'], rua = ['#4f7a40', '#5f8a48', '#6f8f4a', '#e88fb4'];
   const calc = { color: '#d6cbb6', tex: 'slab', texM: 5, y: 0.03 }, asf = { color: '#55545a', tex: 'asphalt', texM: 9, y: 0.01 }, cant = { color: '#cfc7b4', tex: 'slab', texM: 5, y: 0.02 };
-  // rua ao lado: canteiro, pista(s) e calçada até a frente dos prédios
-  const via = (s, e, a, b, c) => [{ s, from: e * 2.2, to: e * a, ...cant }, { s, from: e * a, to: e * b, ...asf }, { s, from: e * b, to: e * c, ...calc }];
+  // rua ao lado: pista(s) e calçada até a frente dos prédios. No trecho de concreto há um canteiro antes da avenida
+  const via = (s, e, a, b, c) => [{ s, from: e * 2.2, to: e * a, ...(inR(s[0], CONC) ? cant : asf) }, { s, from: e * a, to: e * b, ...asf }, { s, from: e * b, to: e * c, ...calc }];
   return {
     seed: 131,
     oneWay: ONE,
@@ -60,13 +64,15 @@ function spec() {
     fogNear: 380, fogFar: 3200, ahead: 900,
     groundY: -0.3,
     bands: [
-      // ciclovia vermelha no meio
-      { from: -2.2, to: 2.2, color: '#b8483a', tex: 'path', texM: 4, y: 0.025 },
+      // onde se pedala
+      ...RUA.map((s) => ({ s, from: -2.2, to: 2.2, ...asf, y: 0.025 })),
+      { s: CONC, from: -2.2, to: 2.2, color: '#a9a49c', tex: 'path', texM: 4, y: 0.025 },
+      ...FAIXA.map((s) => ({ s, from: 2.02, to: 2.18, color: '#f2efe6', y: 0.035 })),
       // lado de terra
       ...via(INGA, 1, 3.4, 12, 15), ...via(ICARAI, 1, 5, 17, 21), ...via(FROES, 1, 3, 9.5, 11.5),
-      ...via([SAOF[0], TUNNEL[0]], 1, 5, 23, 28), ...via(CAFUBA, 1, 5, 28, 32), ...via(FAZ, 1, 3, 9, 11),
-      ...via(ORLA, 1, 3.6, 10.5, 13), ...via([CANAL[0], ONE], 1, 3, 10.5, 13),
-      { s: TUNNEL, from: 2.2, to: 7.5, ...cant }, { s: TUNNEL, from: -2.2, to: -7.5, ...cant },
+      ...via([SAOF[0], CONC[0]], 1, 5, 23, 28), ...via([CONC[0], TUNNEL[0]], 1, 5, 23, 28), ...via(CAFUBA, 1, 5, 28, 32), ...via(FAZ, 1, 3, 9, 11),
+      ...via([ORLA[0], CONC[1]], 1, 3.6, 10.5, 13), ...via([CONC[1], ORLA[1]], 1, 3.6, 10.5, 13), ...via([CANAL[0], ONE], 1, 3, 10.5, 13),
+      { s: TUNNEL, from: 2.2, to: 7.5, ...asf }, { s: TUNNEL, from: -2.2, to: -7.5, ...cant },
       // lado da água: calçadão largo nas praias, calçada estreita no costão
       { s: INGA, from: -2.2, to: -7, ...cant },
       ...PRAIA.map((s) => ({ s, from: -2.2, to: -9, color: '#e8ddc8', tex: 'slab', texM: 5, y: 0.02 })),
@@ -101,14 +107,15 @@ function spec() {
       street(CASAS_BAIRRO, { key: 'bairro', front: 7, sides: [-1], salt: 56, skip: fora([8180, 8690], [11800, 12080], [12560, 15400]) }),
       street(CASAS_BAIRRO, { key: 'bairro', front: 13.6, sides: [1], salt: 52, skip: (s) => s < 9080 || s > 15420 || inR(s, [11500, 11640]) }),
       street(CASAS_BAIRRO, { key: 'bairro', front: 40, sides: [1], salt: 57, prob: 0.8, skip: (s) => s < 9120 || s > 15300 || inR(s, [11450, 11700]) }),
-      trees({ every: 16, offset: [4.6, 6], sides: [1, -1], prob: 0.6, salt: 27, size: [1.7, 2.6], trunk: [2.6, 3.6], skip: (s) => s < CAFUBA[0] + 60 || inR(s, ORLA), colors: rua }),
+      trees({ every: 16, offset: [4.6, 5.6], sides: [-1], prob: 0.6, salt: 27, size: [1.7, 2.6], trunk: [2.6, 3.6], skip: (s) => s < CAFUBA[0] + 60 || inR(s, ORLA), colors: rua }),
+      trees({ every: 18, offset: [11.3, 12.2], sides: [1], prob: 0.6, salt: 38, size: [1.7, 2.4], trunk: [2.8, 3.6], skip: (s) => s < ORLA[1], colors: rua }),
       trees({ every: 17, offset: [28, 36], sides: [1], prob: 0.8, salt: 28, skip: (s) => s < 9080, colors: rua }),
       // Parque Orla: gramado, brejo e coqueiros entre a pista e a lagoa
       palms({ every: 24, offset: [8, 17], sides: [-1], prob: 0.7, salt: 29, height: [8, 12], skip: fora([8760, 11500], [15430, 15620]) }),
       verge({ every: 3, offset: [5, 9], sides: [-1], prob: 0.7, salt: 31, cap: 500, skip: fora(ORLA) }),
       verge({ every: 3, offset: [5.4, 8], sides: [-1], prob: 0.5, salt: 32, cap: 300, skip: (s) => !inR(s, FROES) || casaMar(s) }),
-      shrubs({ every: 6, offset: [3.2, 4.4], sides: [1], prob: 0.5, salt: 37, colors: ['#e05a8a', '#f2c84b', '#d9768a'] }),
-      lamps({ every: 40, offset: [2.9, 2.9], sides: [1, -1], height: 5, skip: (s) => inR(s, TUNNEL) }),
+      { ...shrubs({ every: 6, offset: [3.2, 4.4], sides: [1], prob: 0.5, salt: 37, colors: ['#e05a8a', '#f2c84b', '#d9768a'] }), skip: (s) => !inR(s, [CONC[0], TUNNEL[0]], [CAFUBA[0], CONC[1]]) },
+      lamps({ every: 40, offset: [2.9, 2.9], sides: [-1], height: 5, skip: (s) => inR(s, TUNNEL) }),
     ],
     landmarks: [
       { name: 'MAC Niterói', fact: 'Oscar Niemeyer, 1996', s: 115, build: (ctx) => noMapa(ctx, mac(), -1010, 466, 0, Math.PI) },
