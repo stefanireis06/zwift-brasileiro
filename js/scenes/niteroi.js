@@ -2,45 +2,50 @@ import * as THREE from '../../vendor/three.min.js';
 import { textTex } from '../pixel.js';
 import { buildCorridor, lambert } from './corridor.js';
 import { buildings, trees, palms, lamps, people, umbrellas, verge, shrubs, street, placeAt, box, mound, cristo } from './props.js';
-import { PREDIOS_ORLA, PREDIOS_BAIXOS, CASAS_BAIRRO, igreja } from './marcos2.js';
+import { PREDIOS_ORLA, PREDIOS_BAIXOS, CASAS, CASAS_BAIRRO, igreja } from './marcos2.js';
+import { AXIS, MAR, LAGOA, PRAIAS, RELEVO } from './niteroi-mapa.js';
 import { mac, bocaTunel } from './marcos4.js';
 
-// Niterói ao pôr do sol,: de Icaraí, pela Estrada Fróes, São Francisco
-// e Charitas, pelo túnel Charitas–Cafubá e pela avenida de Piratininga até o Tibau (≈9,9 km) e volta.
-// Eixo tirado do GPX (x = leste, z = sul, em metros a partir do começo da rota).
+// Niterói ao pôr do sol, do MAC ao Tibau (15,7 km) e volta: Boa Viagem, Praia das Flechas, Icaraí,
+// Estrada Fróes, São Francisco, Charitas, o túnel Charitas–Cafubá, a orla da Lagoa de Piratininga
+// e a avenida Acúrcio Torres. Ruas, costa, praias, lagoa e relevo vêm do mapa (niteroi-mapa.js).
 // Fim de tarde de verão: sol baixo a oeste, atrás do Rio, céu laranja e lilás.
-// A baía fica à direita na ida (Icaraí a Charitas); a Lagoa de Piratininga, à direita no fim.
-const AXIS = [[0, 0], [76, 48], [147, 102], [213, 164], [276, 228], [339, 292], [401, 357], [462, 423], [521, 491], [573, 564], [617, 642], [654, 724], [685, 808], [701, 893], [689, 976], [643, 1042], [578, 1093], [541, 1149], [571, 1201], [646, 1220], [730, 1226], [808, 1230], [882, 1212], [960, 1184], [1043, 1165], [1126, 1148], [1206, 1117], [1287, 1088], [1372, 1078], [1459, 1063], [1544, 1040], [1631, 1024], [1716, 1027], [1799, 1052], [1884, 1078], [1964, 1106], [2029, 1157], [2085, 1220], [2141, 1281], [2183, 1354], [2206, 1439], [2221, 1528], [2235, 1617], [2248, 1706], [2248, 1793], [2220, 1873], [2186, 1952], [2185, 2032], [2205, 2112], [2211, 2197], [2197, 2286], [2171, 2371], [2138, 2453], [2108, 2536], [2083, 2621], [2050, 2704], [2005, 2781], [1953, 2854], [1916, 2932], [1901, 3015], [1909, 3093], [1949, 3154], [2019, 3200], [2101, 3237], [2184, 3271], [2267, 3306], [2350, 3341], [2433, 3376], [2516, 3410], [2599, 3445], [2682, 3480], [2766, 3512], [2852, 3537], [2940, 3557], [3029, 3571], [3118, 3579], [3208, 3585], [3298, 3591], [3387, 3600], [3474, 3614], [3557, 3628], [3641, 3634], [3712, 3653], [3757, 3712], [3794, 3792], [3842, 3859], [3911, 3889], [3992, 3878], [4065, 3833], [4127, 3769], [4188, 3705], [4258, 3675], [4333, 3691], [4404, 3731], [4469, 3782], [4534, 3841], [4600, 3897], [4671, 3939], [4750, 3971], [4830, 4008], [4911, 4032], [4994, 4047], [5067, 4087], [5132, 4148], [5197, 4209], [5270, 4261], [5339, 4314], [5393, 4383], [5437, 4461], [5484, 4538], [5531, 4614], [5573, 4693], [5612, 4773], [5658, 4851], [5702, 4928], [5737, 5010]];
-const ONE = 9880;
+// Na ida, a baía fica à direita; depois do túnel, a lagoa fica à direita.
+const ONE = 15714;
 
 export const NITEROI = {
   id: 'niteroi',
   name: 'Niterói ao pôr do sol',
   mode: 'bike',
-  lapKm: 19.8,
+  lapKm: 31.4,
   hora: 'pôr do sol',
-  goalKm: 20,
-  short: 'idas e voltas',
-  meta: 'Icaraí ao Tibau, 20 km ida e volta',
+  goalKm: 31.4,
+  short: 'do MAC ao Tibau',
+  meta: 'MAC ao Tibau, 31,4 km ida e volta',
   shape: AXIS,
   closedShape: false,
   build: (scene) => buildCorridor(scene, spec()),
 };
 
-// trechos (metros no eixo)
-const ICARAI = [0, 1230], FROES = [1230, 2620], SAOF = [2620, 3300], CHARITAS = [3300, 3930];
-const TUNNEL = [3960, 5150], CAFUBA = [5150, 7350], PIRA = [7350, ONE];
-const COAST = [0, 3930];
-const inR = (s, [a, b]) => s >= a && s < b;
-const beach = (s) => inR(s, ICARAI) || inR(s, SAOF) || inR(s, CHARITAS);
+// trechos (metros no eixo, medidos no mapa)
+const INGA = [0, 1180], ICARAI = [1180, 2540], FROES = [2540, 4600], SAOF = [4600, 5400], PONTA = [5400, 5540], CHARITAS = [5540, 6560];
+const TUNNEL = [6828, 8092], CAFUBA = [8092, 8440], FAZ = [8440, 8720], ORLA = [8720, 11530], CANAL = [11530, 12450], ACURCIO = [12450, 15420];
+const inR = (s, ...l) => l.some(([a, b]) => s >= a && s < b);
+const FLECHAS = [470, 830], PRAIA = [ICARAI, SAOF, CHARITAS];
+const beach = (s) => inR(s, FLECHAS, ...PRAIA);
+// onde há casa entre a Estrada Fróes e o mar
+const casaMar = (s) => inR(s, [2650, 3230], [3640, 4440]);
+const fora = (...l) => (s) => !inR(s, ...l);
 
 // Sol de fim de tarde a oeste-sudoeste, bem baixo, por trás do Pão de Açúcar e do Cristo
 const SUN = [-0.86, 0.12, 0.48];
-const SEA = { color: '#45579a', emissive: '#b8644a', emissiveI: 0.3, y: -0.22, step: 20, grain: false };
 
 function spec() {
   const tall = ['#efe2cf', '#e6d6c4', '#f1e9dc', '#dcd3c8', '#ead7bf', '#d9d0c6', '#f3dfc9'];
-  const low = ['#f2dcc2', '#e9c9a7', '#f4e6d0', '#d9c2b0', '#efd4c4', '#cfd6c9', '#f1d6a8'];
+  const mata = ['#3f6a3a', '#4f7a40', '#5f8a48', '#6f8f4a', '#2f5a34'], rua = ['#4f7a40', '#5f8a48', '#6f8f4a', '#e88fb4'];
+  const calc = { color: '#d6cbb6', tex: 'slab', texM: 5, y: 0.03 }, asf = { color: '#55545a', tex: 'asphalt', texM: 9, y: 0.01 }, cant = { color: '#cfc7b4', tex: 'slab', texM: 5, y: 0.02 };
+  // rua ao lado: canteiro, pista(s) e calçada até a frente dos prédios
+  const via = (s, e, a, b, c) => [{ s, from: e * 2.2, to: e * a, ...cant }, { s, from: e * a, to: e * b, ...asf }, { s, from: e * b, to: e * c, ...calc }];
   return {
     seed: 131,
     oneWay: ONE,
@@ -57,93 +62,90 @@ function spec() {
     bands: [
       // ciclovia vermelha no meio
       { from: -2.2, to: 2.2, color: '#b8483a', tex: 'path', texM: 4, y: 0.025 },
-      // lado esquerdo: canteiro, avenida e calçada dos prédios (fora do túnel)
-      { s: [0, TUNNEL[0]], from: 2.2, to: 5, color: '#cfc7b4', tex: 'slab', texM: 5, y: 0.02 },
-      { s: [0, TUNNEL[0]], from: 5, to: 20, color: '#55545a', tex: 'asphalt', texM: 9, y: 0.01 },
-      { s: [0, TUNNEL[0]], from: 20, to: 27, color: '#d6cbb6', tex: 'slab', texM: 5, y: 0.03 },
-      { s: [TUNNEL[1], ONE], from: 2.2, to: 5, color: '#cfc7b4', tex: 'slab', texM: 5, y: 0.02 },
-      { s: [TUNNEL[1], ONE], from: 5, to: 18, color: '#55545a', tex: 'asphalt', texM: 9, y: 0.01 },
-      { s: [TUNNEL[1], ONE], from: 18, to: 24, color: '#d6cbb6', tex: 'slab', texM: 5, y: 0.03 },
-      // praias: calçadão de pedra portuguesa clara, areia, espuma; a baía é a água de fundo
-      { s: ICARAI, from: -2.2, to: -9, color: '#e8ddc8', tex: 'slab', texM: 5, y: 0.02 },
-      { s: ICARAI, from: -9, to: -40, color: '#ecd3a8', tex: 'sand', texM: 6, y: -0.05, step: 16 },
-      { s: ICARAI, from: -39, to: -43, color: '#f6e8de', y: -0.16, step: 16 },
-      { s: SAOF, from: -2.2, to: -8, color: '#e8ddc8', tex: 'slab', texM: 5, y: 0.02 },
-      { s: SAOF, from: -8, to: -40, color: '#ecd3a8', tex: 'sand', texM: 6, y: -0.05, step: 16 },
-      { s: SAOF, from: -39, to: -43, color: '#f6e8de', y: -0.16, step: 16 },
-      { s: CHARITAS, from: -2.2, to: -8, color: '#e8ddc8', tex: 'slab', texM: 5, y: 0.02 },
-      { s: CHARITAS, from: -8, to: -34, color: '#ecd3a8', tex: 'sand', texM: 6, y: -0.05, step: 16 },
-      { s: CHARITAS, from: -33, to: -37, color: '#f6e8de', y: -0.16, step: 16 },
-      // a baía junto à costa (o resto da baía é um polígono, ver water())
-      { s: ICARAI, from: -42, to: -900, ...SEA },
-      { s: FROES, from: -27, to: -900, ...SEA },
-      { s: SAOF, from: -42, to: -900, ...SEA },
-      { s: CHARITAS, from: -36, to: -700, ...SEA },
-      // Estrada Fróes: costão de pedra e mato entre a pista e a baía
-      { s: FROES, from: -2.2, to: -6, color: '#cfc7b4', tex: 'slab', texM: 5, y: 0.02 },
-      { s: FROES, from: -6, to: -16, color: '#6f7d4c', y: 0.0, yTo: -1.5, step: 12 },
-      { s: FROES, from: -16, to: -28, color: '#8a7a76', y: -1.5, yTo: -0.3, step: 12 },
-      // depois do túnel: dos dois lados é bairro; no fim, brejo e a lagoa à direita
-      { s: [TUNNEL[1], ONE], from: -2.2, to: -5, color: '#cfc7b4', tex: 'slab', texM: 5, y: 0.02 },
-      { s: [TUNNEL[1], PIRA[0]], from: -5, to: -16, color: '#55545a', tex: 'asphalt', texM: 9, y: 0.01 },
-      { s: [TUNNEL[1], PIRA[0]], from: -16, to: -22, color: '#d6cbb6', tex: 'slab', texM: 5, y: 0.03 },
-      { s: PIRA, from: -5, to: -60, color: '#7d8f52', tex: 'grass', texM: 8, y: 0.0, step: 16 },
-      { s: PIRA, from: -60, to: -110, color: '#6a7d4a', tex: 'grass', texM: 8, y: 0.0, step: 16 },
+      // lado de terra
+      ...via(INGA, 1, 3.4, 12, 15), ...via(ICARAI, 1, 5, 17, 21), ...via(FROES, 1, 3, 9.5, 11.5),
+      ...via([SAOF[0], TUNNEL[0]], 1, 5, 23, 28), ...via(CAFUBA, 1, 5, 28, 32), ...via(FAZ, 1, 3, 9, 11),
+      ...via(ORLA, 1, 3.6, 10.5, 13), ...via([CANAL[0], ONE], 1, 3, 10.5, 13),
+      { s: TUNNEL, from: 2.2, to: 7.5, ...cant }, { s: TUNNEL, from: -2.2, to: -7.5, ...cant },
+      // lado da água: calçadão largo nas praias, calçada estreita no costão
+      { s: INGA, from: -2.2, to: -7, ...cant },
+      ...PRAIA.map((s) => ({ s, from: -2.2, to: -9, color: '#e8ddc8', tex: 'slab', texM: 5, y: 0.02 })),
+      { s: FROES, from: -2.2, to: -5, ...cant },
+      { s: PONTA, from: -2.2, to: -12, ...cant },
+      { s: [CHARITAS[1], TUNNEL[0]], from: -2.2, to: -8, ...cant },
+      { s: [TUNNEL[1], FAZ[1]], from: -2.2, to: -6, ...cant },
+      { s: ORLA, from: -2.2, to: -4.6, ...cant },
+      { s: [CANAL[0], ACURCIO[1]], from: -2.2, to: -6, ...cant },
+      { s: [ACURCIO[1], ONE], from: -2.2, to: -4.6, ...cant },
     ],
     props: [
-      // Icaraí: paredão de prédios altos na frente da praia, coqueiros no calçadão, barracas e gente na areia
-      street(PREDIOS_ORLA, { key: 'orla', front: 27.6, sides: [1], salt: 49, skip: (s) => !inR(s, ICARAI), reach: 130 }),
-      buildings({ every: 30, offset: [70, 110], h: [24, 50], sides: [1], salt: 9, colors: tall, styles: ['balcony', 'band'], clearance: 30, skip: (s) => !inR(s, ICARAI) && !inR(s, CHARITAS) }),
+      // Boa Viagem, Ingá e Icaraí: paredão de prédios altos de frente para a baía
+      street(PREDIOS_ORLA, { key: 'orla', front: 15.4, sides: [1], salt: 48, skip: (s) => s < 330 || s > 1170, reach: 130 }),
+      street(PREDIOS_BAIXOS, { key: 'baixos', front: 15.4, sides: [1], salt: 47, skip: (s) => s < 20 || s > 330 }),
+      street(PREDIOS_ORLA, { key: 'orla', front: 21.4, sides: [1], salt: 49, skip: fora([1200, 2520]), reach: 130 }),
+      buildings({ every: 30, offset: [62, 104], h: [24, 50], sides: [1], salt: 9, colors: tall, styles: ['balcony', 'band'], clearance: 30, skip: fora([400, 2480]) }),
       palms({ every: 16, offset: [6, 8], sides: [-1], prob: 0.85, skip: (s) => !beach(s) }),
-      umbrellas({ every: 12, offset: [14, 34], prob: 0.35, skip: (s) => !inR(s, ICARAI) }),
-      people({ every: 26, offset: [12, 34], prob: 0.5, sides: [-1], skip: (s) => !beach(s) }),
-      // São Francisco e Charitas: casas e prédios baixos, morros com mata atrás
-      street(PREDIOS_BAIXOS, { key: 'baixos', front: 27.6, sides: [1], salt: 50, skip: (s) => !inR(s, SAOF) && !inR(s, CHARITAS) }),
-      // Estrada Fróes: mata dos dois lados do morro, sem prédio
-      trees({ every: 9, offset: [8, 60], sides: [1], prob: 0.8, salt: 21, skip: (s) => !inR(s, FROES), colors: ['#3f6a3a', '#4f7a40', '#5f8a48', '#6f8f4a', '#2f5a34'] }),
-      trees({ every: 14, offset: [5, 14], sides: [-1], prob: 0.5, salt: 22, skip: (s) => !inR(s, FROES), colors: ['#4f7a40', '#5f8a48', '#6f8f4a'] }),
-      // depois do túnel: Cafubá e Piratininga, casas baixas, árvores de rua e coqueiros
-      street(CASAS_BAIRRO, { key: 'bairro', front: 24.6, sides: [1, -1], salt: 51, skip: (s) => !inR(s, CAFUBA) }),
-      street(CASAS_BAIRRO, { key: 'bairro', front: 24.6, sides: [1], salt: 52, skip: (s) => !inR(s, PIRA) }),
-      trees({ every: 16, offset: [6, 9], sides: [1, -1], prob: 0.7, salt: 27, skip: (s) => s < TUNNEL[1], colors: ['#4f7a40', '#5f8a48', '#6f8f4a', '#e88fb4'] }),
-      palms({ every: 22, offset: [20, 90], sides: [-1], prob: 0.7, salt: 29, height: [8, 12], skip: (s) => !inR(s, PIRA) }),
-      verge({ every: 3, offset: [3, 5], sides: [-1], prob: 0.6, salt: 31, cap: 500, skip: (s) => !inR(s, PIRA) && !inR(s, FROES) }),
+      umbrellas({ every: 12, offset: [14, 34], prob: 0.35, skip: fora(ICARAI) }),
+      people({ every: 26, offset: [12, 34], prob: 0.5, sides: [-1], skip: fora(...PRAIA) }),
+      // São Francisco e Charitas: casas e prédios baixos do outro lado da avenida
+      street(PREDIOS_BAIXOS, { key: 'baixos', front: 28.6, sides: [1], salt: 50, skip: fora([4760, 5250], [5570, 6720]) }),
+      trees({ every: 13, offset: [46, 90], sides: [1], prob: 0.7, salt: 20, skip: fora([4640, 6800]), colors: mata }),
+      // Estrada Fróes: casas entre a pista e o mar, mata do lado do morro
+      street(CASAS, { key: 'casas', front: 6.4, sides: [-1], salt: 53, prob: 0.6, skip: (s) => !casaMar(s) }),
+      street(CASAS, { key: 'casas', front: 12, sides: [1], salt: 54, prob: 0.45, skip: fora([2560, 3300], [3820, 4180]) }),
+      trees({ every: 9, offset: [24, 70], sides: [1], prob: 0.8, salt: 21, skip: fora(FROES), colors: mata }),
+      trees({ every: 14, offset: [6, 14], sides: [-1], prob: 0.5, salt: 22, skip: (s) => !inR(s, FROES) || casaMar(s), colors: mata }),
+      // depois do túnel: casas baixas dos dois lados até a lagoa
+      street(CASAS_BAIRRO, { key: 'bairro', front: 32.6, sides: [1], salt: 51, skip: fora([8180, 8420]) }),
+      street(CASAS_BAIRRO, { key: 'bairro', front: 11.4, sides: [1], salt: 55, skip: fora([8450, 8710]) }),
+      street(CASAS_BAIRRO, { key: 'bairro', front: 7, sides: [-1], salt: 56, skip: fora([8180, 8690], [11800, 12080], [12560, 15400]) }),
+      street(CASAS_BAIRRO, { key: 'bairro', front: 13.6, sides: [1], salt: 52, skip: (s) => s < 9080 || s > 15420 || inR(s, [11500, 11640]) }),
+      street(CASAS_BAIRRO, { key: 'bairro', front: 40, sides: [1], salt: 57, prob: 0.8, skip: (s) => s < 9120 || s > 15300 || inR(s, [11450, 11700]) }),
+      trees({ every: 16, offset: [4.6, 6], sides: [1, -1], prob: 0.6, salt: 27, size: [1.7, 2.6], trunk: [2.6, 3.6], skip: (s) => s < CAFUBA[0] + 60 || inR(s, ORLA), colors: rua }),
+      trees({ every: 17, offset: [28, 36], sides: [1], prob: 0.8, salt: 28, skip: (s) => s < 9080, colors: rua }),
+      // Parque Orla: gramado, brejo e coqueiros entre a pista e a lagoa
+      palms({ every: 24, offset: [8, 17], sides: [-1], prob: 0.7, salt: 29, height: [8, 12], skip: fora([8760, 11500], [15430, 15620]) }),
+      verge({ every: 3, offset: [5, 9], sides: [-1], prob: 0.7, salt: 31, cap: 500, skip: fora(ORLA) }),
+      verge({ every: 3, offset: [5.4, 8], sides: [-1], prob: 0.5, salt: 32, cap: 300, skip: (s) => !inR(s, FROES) || casaMar(s) }),
       shrubs({ every: 6, offset: [3.2, 4.4], sides: [1], prob: 0.5, salt: 37, colors: ['#e05a8a', '#f2c84b', '#d9768a'] }),
       lamps({ every: 40, offset: [2.9, 2.9], sides: [1, -1], height: 5, skip: (s) => inR(s, TUNNEL) }),
     ],
     landmarks: [
-      { name: 'Praia de Icaraí', s: 80, build: () => {} },
-      { name: 'Pedra de Itapuca', s: 170, build: (ctx, s) => placeAt(ctx, itapuca(), s, -52, -0.2) },
-      { name: 'MAC Niterói', fact: 'Oscar Niemeyer, 1996', s: 460, build: (ctx, s) => {
-        // de verdade fica a 1 km daqui, no Mirante da Boa Viagem: chega perto da rota para dar para ver
-        placeAt(ctx, mac(), s, -92).rotation.y += 0.35;
+      { name: 'MAC Niterói', fact: 'Oscar Niemeyer, 1996', s: 115, build: (ctx) => noMapa(ctx, mac(), -1010, 466, 0, Math.PI) },
+      { name: 'Praia das Flechas', s: 560, build: () => {} },
+      { name: 'Pedra de Itapuca', fact: 'símbolo de Niterói', s: 945, build: (ctx) => { noMapa(ctx, itapuca(1.15), -356, 201, -0.2, 0.5); noMapa(ctx, itapuca(0.8), -200, 150, -0.2, 2); } },
+      { name: 'Praia de Icaraí', s: 1330, build: () => {} },
+      { name: 'Estrada Fróes', s: 2640, build: () => {} },
+      { name: 'Praia de São Francisco', s: 4711, build: (ctx) => {
+        // enseada com os barcos do Iate Clube
+        for (let i = 0; i < 14; i++) noMapa(ctx, boat(i), 1960 + (i % 4) * 42 - i * 6, 1370 + i * 34, -0.2, i * 0.9);
       } },
-      { name: 'Estrada Fróes', s: 1400, build: () => {} },
-      { name: 'Praia de São Francisco', s: 2720, build: (ctx, s) => {
-        for (let i = 0; i < 10; i++) {
-          const b = boat(i);
-          placeAt(ctx, b, s - 60 + i * 55, -70 - (i % 3) * 22, -0.2);
-          b.rotation.y += 0.4 + (i % 4) * 0.3;
-        }
+      { name: 'Igreja de São Francisco Xavier', fact: 'do tempo dos jesuítas', s: 5479, build: (ctx, s) => {
+        const m = mound(34, 7, '#6f8a4c', 2, 1);
+        placeAt(ctx, m, s, 81, -0.4);
+        placeAt(ctx, igreja({ torres: 1, W: 13, D: 22, trim: '#6f9ac4', porta: '#2f5d8a', seed: 97 }).mesh(true), s, 74, 5.6).rotation.y += Math.PI;
       } },
-      { name: 'Igreja de São Francisco Xavier', s: 3060, build: (ctx, s) => placeAt(ctx, igreja({ torres: 1, W: 13, D: 22, trim: '#6f9ac4', porta: '#2f5d8a', seed: 97 }).mesh(true), s, -20) },
-      { name: 'Praia de Charitas', s: 3380, build: () => {} },
-      { name: 'Estação Hidroviária de Charitas', s: 3790, build: (ctx, s) => placeAt(ctx, charitas(), s, -80) },
+      { name: 'Praia de Charitas', s: 5700, build: () => {} },
+      { name: 'Estação Hidroviária de Charitas', fact: 'Oscar Niemeyer, 2004', s: 6575, build: (ctx) => noMapa(ctx, charitas(), 1725, 3128, 0, 0.15) },
       { name: 'Túnel Charitas–Cafubá', s: TUNNEL[0], build: (ctx) => tunnel(ctx) },
-      { name: 'Cafubá', s: 5350, build: () => {} },
-      { name: 'Lagoa de Piratininga', s: 7500, build: () => {} },
-      { name: 'Tibau', s: 9800, both: false, build: (ctx, s) => {
+      { name: 'Cafubá', s: 8240, build: () => {} },
+      { name: 'Lagoa de Piratininga', s: 9500, build: () => {} },
+      { name: 'Canal de Camboatá', s: 11540, build: (ctx) => ponte(ctx, 11562, 11596) },
+      { name: 'Piratininga', s: 13400, build: () => {} },
+      { name: 'Ilha do Tibau', s: 15440, build: (ctx) => ilhaTibau(ctx) },
+      { name: 'Tibau', s: 15600, both: false, build: (ctx, s) => {
+        ponte(ctx, 15632, 15680);
         // placa do bairro no retorno
         const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.4), new THREE.MeshBasicMaterial({ map: signTexture('TIBAU', '#1f4f6a'), side: THREE.DoubleSide }));
         sign.position.y = 3.2;
         const g = new THREE.Group();
         g.add(box(0.2, 3, 0.2, lambert('#8d938d'), -2.6), box(0.2, 3, 0.2, lambert('#8d938d'), 2.6), sign);
-        placeAt(ctx, g, s, -6);
+        placeAt(ctx, g, s, -7);
       } },
     ],
     decor(ctx) {
-      water(ctx);
-      hills(ctx);
+      agua(ctx);
+      relevo(ctx);
       ctx.far = farScenery(ctx);
       ctx.paragliders = paragliders(ctx);
     },
@@ -154,27 +156,30 @@ function spec() {
   };
 }
 
-// ---------- Água: a baía (oeste) e o mar e a lagoa ao sul ----------
-function water(ctx) {
-  const { axis } = ctx;
-  // reflexo do céu do fim de tarde: lilás com brilho laranja
-  const mat = lambert('#45579a', { emissive: '#b8644a', emissiveIntensity: 0.3 });
-  // perto da costa: faixas de água a partir da areia (seguem a rota, sem buraco nas curvas)
-  // a baía mais longe, para o oeste e o sul, até o Rio; ao norte, até a ponte
-  const bay = [[-1300, -9000], [-1300, 300], [-500, 760], [300, 1420], [1300, 1520], [1750, 2250], [-1500, 6200], [-16000, 6200], [-16000, -9000]];
-  ctx.group.add(flatPoly(bay, mat, -0.24));
-  // mar aberto ao sul de Piratininga
-  ctx.group.add(flatPoly([[-1500, 6200], [900, 5900], [9000, 5900], [9000, 12000], [-1500, 12000]], mat, -0.25));
-  // Lagoa de Piratininga (elipse), com margem de brejo
-  const lag = [];
-  for (let i = 0; i < 40; i++) {
-    const a = (i / 40) * Math.PI * 2;
-    lag.push([3600 + Math.cos(a) * 1450, 5080 + Math.sin(a) * 520 * (1 + 0.15 * Math.sin(a * 3))]);
-  }
-  ctx.group.add(flatPoly(lag, lambert('#4d5f9e', { emissive: '#b8644a', emissiveIntensity: 0.3 }), 0.06));
+// Coloca um objeto na posição do mapa (x = leste, z = sul), com o giro em relação ao norte
+function noMapa(ctx, o, x, z, y = 0, rot = 0) {
+  o.position.set(x, y, z);
+  o.rotation.y = rot;
+  ctx.group.add(o);
+  return o;
 }
-function flatPoly(pts, mat, y) {
-  const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+
+// ---------- Baía, mar, lagoa e areia, com o contorno do mapa ----------
+function agua(ctx) {
+  // reflexo do céu do fim de tarde: lilás com brilho laranja
+  const mar = lambert('#5268c4', { emissive: '#8a5aa0', emissiveIntensity: 0.38 });
+  for (const p of MAR) ctx.group.add(flatPoly(p, mar, -0.18));
+  // a baía além do recorte, até o Rio e a ponte
+  ctx.group.add(flatPoly([[[-1896, -9000], [-1896, 9000], [-16000, 9000], [-16000, -9000]]], mar, -0.18));
+  const lagoa = lambert('#5a72c8', { emissive: '#8a62a8', emissiveIntensity: 0.4 });
+  for (const p of LAGOA) ctx.group.add(flatPoly(p, lagoa, -0.18));
+  const areia = lambert('#ecd3a8');
+  for (const p of PRAIAS) ctx.group.add(flatPoly(p, areia, -0.06));
+}
+function flatPoly([fora_, ...ilhas], mat, y) {
+  const V = (l) => l.map(([x, z]) => new THREE.Vector2(x, -z));
+  const sh = new THREE.Shape(V(fora_));
+  for (const i of ilhas) sh.holes.push(new THREE.Path(V(i)));
   const g = new THREE.ShapeGeometry(sh, 8);
   g.rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(g, mat);
@@ -182,48 +187,103 @@ function flatPoly(pts, mat, y) {
   return m;
 }
 
-// ---------- Morros de Niterói: Cavalão, Viração (o túnel passa por baixo) e os de Piratininga ----------
-function hills(ctx) {
-  const greens = ['#5b7046', '#4f6a42', '#62764a', '#56704a'];
-  const list = [
-    [1100, 680, 250, 110, 1.3], // Morro do Cavalão, entre Icaraí e São Francisco
-    [1650, 600, 260, 90, 1],
-    [2900, 1500, 380, 150, 1.1],
-    [3000, 2380, 520, 250, 1.2], // Viração / Parque da Cidade, sobre o túnel (lado leste)
-    [1500, 2450, 360, 170, 1.1], // lado oeste do túnel
-    [2600, 2950, 300, 120, 1],
-    [1200, 3900, 420, 160, 1], // morros ao sul do Cafubá
-    [3300, 2950, 420, 180, 1.2],
-    [5200, 3300, 500, 210, 1.1],
-    [6600, 4300, 520, 240, 1], // Morro do Tibau / Serra da Tiririca ao fundo
-    [6400, 5600, 300, 140, 1],
-  ];
-  list.forEach(([x, z, r, h, sq], i) => {
-    const m = mound(r, h, greens[i % greens.length], 2, sq);
-    m.position.set(x, -2, z);
-    ctx.group.add(m);
-  });
-  // tampa do túnel: uma crista de mata por cima do tubo, que desce para os lados
-  const { axis } = ctx;
-  const n = 60, LATS = [-150, -110, -70, -35, -12, 0, 12, 35, 70, 110, 150], p = new THREE.Vector3();
-  const pos = [], idx = [], m = LATS.length;
-  for (let i = 0; i <= n; i++) {
-    const s = TUNNEL[0] + 6 + (i / n) * (TUNNEL[1] - TUNNEL[0] - 12);
-    const top = 12 + 70 * Math.sin((i / n) * Math.PI);
-    for (const lat of LATS) {
-      axis.at(s, lat, p);
-      pos.push(p.x, top * (1 - (lat / 150) ** 2), p.z);
+// ---------- Morros: a altura de verdade, do relevo por satélite ----------
+const LETRAS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJ';
+function altura(x, z) {
+  const { x0, z0, passo, linhas } = RELEVO;
+  const i = (x - x0) / passo, j = (z - z0) / passo, a = Math.floor(i), b = Math.floor(j);
+  const h = (p, q) => (linhas[q]?.[p] ? LETRAS.indexOf(linhas[q][p]) * 7 : 0);
+  const u = i - a, v = j - b;
+  return (h(a, b) * (1 - u) + h(a + 1, b) * u) * (1 - v) + (h(a, b + 1) * (1 - u) + h(a + 1, b + 1) * u) * v;
+}
+function relevo(ctx) {
+  const { axis } = ctx, p = new THREE.Vector3(), cel = 200, grade = new Map();
+  for (let s = 0; s < axis.length; s += 15) {
+    axis.at(s, 0, p);
+    const k = `${Math.floor(p.x / cel)},${Math.floor(p.z / cel)}`;
+    if (!grade.has(k)) grade.set(k, []);
+    grade.get(k).push([p.x, p.z, inR(s, [TUNNEL[0] - 10, TUNNEL[1] + 10])]);
+  }
+  // quanto o morro recua para não cair em cima da pista (no túnel, quem cobre é a crista)
+  const folga = (x, z) => {
+    let d = 400, tun = false;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [px, pz, t] of grade.get(`${Math.floor(x / cel) + a},${Math.floor(z / cel) + b}`) || []) {
+      const e = Math.hypot(px - x, pz - z);
+      if (e < d) { d = e; tun = t; }
     }
-    if (i < n) for (let k = 0; k < m - 1; k++) {
-      const a = i * m + k, b = a + m;
-      idx.push(a, b, a + 1, a + 1, b, b + 1);
+    if (tun) return d < 150 ? 0 : 1;
+    const t = Math.min(1, Math.max(0, (d - 80) / 70));
+    return t * t * (3 - 2 * t);
+  };
+  const passo = 50, nx = (RELEVO.linhas[0].length - 1) * 2 + 1, nz = (RELEVO.linhas.length - 1) * 2 + 1;
+  const pos = [], cor = [], idx = [], alt = [], c = new THREE.Color(), verdes = ['#5b7046', '#4f6a42', '#62764a', '#56704a'].map((k) => new THREE.Color(k));
+  const ruido = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = RELEVO.x0 + i * passo, z = RELEVO.z0 + j * passo, h = altura(x, z) * folga(x, z), n = ruido(i, j);
+    alt.push(h);
+    pos.push(x + (n - 0.5) * 14, h > 1 ? h * (0.96 + n * 0.08) : -4, z + (ruido(j, i) - 0.5) * 14);
+    c.copy(verdes[Math.floor(n * 4)]).multiplyScalar(0.94 + n * 0.12);
+    cor.push(c.r, c.g, c.b);
+  }
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, b = a + nx;
+    if (Math.max(alt[a], alt[a + 1], alt[b], alt[b + 1]) > 1) idx.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const mat = lambert('#ffffff', { vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  const malha = (P, C, I) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setIndex(I);
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat);
+    m.userData.morro = true;
+    ctx.group.add(m);
+  };
+  malha(pos, cor, idx);
+  // crista sobre o túnel: a mesma altura do mapa, sem entrar no tubo
+  const LATS = [-215, -165, -125, -95, -60, -30, -12, 0, 12, 30, 60, 95, 125, 165, 215], n = 48, P = [], C = [], I = [], m = LATS.length;
+  for (let i = 0; i <= n; i++) {
+    const s = TUNNEL[0] + 6 + (i / n) * (TUNNEL[1] - TUNNEL[0] - 12), e = Math.min(1, Math.min(i, n - i) / 6);
+    LATS.forEach((lat, k) => {
+      axis.at(s, lat, p);
+      const boca = 13 * (1 - (lat / 215) ** 2) - 0.5, real = Math.max(Math.abs(lat) < 40 ? 15 : 0, altura(p.x, p.z) - 1);
+      P.push(p.x, boca + (real - boca) * e, p.z);
+      c.copy(verdes[(i + k) % 4]);
+      C.push(c.r, c.g, c.b);
+    });
+    if (i < n) for (let k = 0; k < m - 1; k++) { const a = i * m + k, b = a + m; I.push(a, b, a + 1, a + 1, b, b + 1); }
+  }
+  malha(P, C, I);
+}
+
+// ---------- Pontes baixas sobre os canais da lagoa e a Ilha do Tibau ----------
+function ponte(ctx, a, b) {
+  const { axis } = ctx, p = new THREE.Vector3(), g = new THREE.Group(), madeira = lambert('#e6dcc8'), n = Math.round((b - a) / 3);
+  for (const e of [-3.4, 3.4]) {
+    for (let i = 0; i <= n; i++) {
+      const s = a + ((b - a) * i) / n, o = new THREE.Group();
+      o.add(box(0.22, 1.2, 0.22, madeira));
+      if (i < n) o.add(box(0.14, 0.14, 3.1, madeira, 0, 1.05, 1.5), box(0.1, 0.1, 3.1, madeira, 0, 0.55, 1.5));
+      axis.at(s, e, p);
+      o.position.copy(p);
+      o.rotation.y = axis.heading(s + 1.5);
+      g.add(o);
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  ctx.group.add(new THREE.Mesh(g, lambert('#4f6a42', { side: THREE.DoubleSide })));
+  ctx.group.add(g);
+}
+function ilhaTibau(ctx) {
+  // ilha baixa com mata dentro da lagoa (o contorno é o do mapa)
+  noMapa(ctx, mound(58, 8, '#5f7a44', 2, 0.75), 2100, 5038, -0.3);
+  const copa = lambert('#4f7a40'), copa2 = lambert('#6a8a48'), tronco = lambert('#6f5a44');
+  for (let i = 0; i < 34; i++) {
+    const a = i * 2.4, r = 12 + ((i * 37) % 46), x = Math.cos(a) * r, z = Math.sin(a) * r * 0.7, y = Math.max(0, 7 * (1 - (r / 60) ** 2)), h = 3 + (i % 4);
+    const t = new THREE.Group(), b = new THREE.Mesh(new THREE.IcosahedronGeometry(3 + (i % 3), 1), i % 3 ? copa : copa2);
+    b.position.y = h + 2;
+    t.add(box(0.5, h, 0.5, tronco), b);
+    noMapa(ctx, t, 2100 + x, 5038 + z, y - 0.3);
+  }
 }
 
 // ---------- Túnel Charitas–Cafubá (2017): tubo com teto em arco, luminárias e portais de concreto ----------
@@ -302,9 +362,10 @@ function signTexture(text, bg) {
   return t;
 }
 
-function itapuca() {
-  // Pedra de Itapuca: rocha arredondada com um arco, na areia de Icaraí
+function itapuca(k = 1) {
+  // Pedra de Itapuca: rocha arredondada na beira do mar, entre a Praia das Flechas e a de Icaraí
   const g = new THREE.Group();
+  g.scale.setScalar(k);
   const a = mound(9, 10, '#7a6a5e', 1, 0.8);
   const b = mound(6, 8, '#6e6054', 1, 1);
   b.position.set(9, 0, 3);
@@ -447,7 +508,7 @@ function paragliders(ctx) {
     const pilot = box(0.6, 1, 0.6, lambert('#2a2a32'), 0, -4);
     g.add(wing, pilot);
     ctx.group.add(g);
-    list.push({ g, cx: 2700 + (i % 3) * 120, cz: 2050 + i * 60, r: 60 + i * 25, h: 220 + i * 30, ph: i * 1.3 });
+    list.push({ g, cx: 2500 + (i % 3) * 140, cz: 2620 + i * 60, r: 60 + i * 25, h: 260 + i * 30, ph: i * 1.3 });
   }
   return list;
 }

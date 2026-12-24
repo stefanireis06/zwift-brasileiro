@@ -127,13 +127,14 @@ export function buildCorridor(scene, spec) {
   // onde a câmera abre para um marco: árvore, coqueiro e poste não ficam na frente
   const open = landmarks.filter((l) => l.box && l.look !== false && !l.back).map((l) => l.d);
   const streams = (spec.props || []).map((prop) => makeStream(group, axis, prop, spec.seed || 7, near, open));
-  let lastS = -1e9, lastQ = 0;
-  function refresh(s) {
-    if (Math.abs(s - lastS) < 15 && lastQ === QUALITY.version) return;
+  let lastS = -1e9, lastQ = 0, lastDir = 0;
+  function refresh(s, dir = 1) { // dir -1: na volta, o que está à frente fica para trás no eixo
+    if (Math.abs(s - lastS) < 15 && lastQ === QUALITY.version && dir === lastDir) return;
     lastS = s;
     lastQ = QUALITY.version;
-    const s0 = s - (spec.behind ?? 160), s1 = s + (spec.ahead ?? 720);
-    for (const st of streams) st.fill(s0, s1, s);
+    lastDir = dir;
+    const back = spec.behind ?? 160, ahead = spec.ahead ?? 720;
+    for (const st of streams) st.fill(s - (dir > 0 ? back : ahead), s + (dir > 0 ? ahead : back), s, dir);
   }
 
   // Posição de quem corre no eixo, a partir da distância na volta
@@ -151,7 +152,7 @@ export function buildCorridor(scene, spec) {
     minimap: route.points2D(240),
     landmarks,
     update(t, d) {
-      refresh(axisS(d || 0));
+      refresh(axisS(d || 0), !spec.closed && (((d || 0) % lap) + lap) % lap > L ? -1 : 1);
       if (spec.update) spec.update(t, ctx, axisS(d || 0));
     },
   };
