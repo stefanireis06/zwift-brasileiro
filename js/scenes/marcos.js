@@ -204,6 +204,22 @@ export function luz() {
   for (let i = 0; i < 26; i++) { const z = -55 + i * 4.4; for (let k = 0; k < 14; k++) { const a = ((k + 0.5) / 14) * Math.PI; v.add(-26 + Math.cos(a) * 16, 7 + Math.sin(a) * 11, z, 0.3, i % 2 ? 2.7 : 3, i % 2 ? 4.5 : 0.5, i % 2 ? (k % 3 ? '#a8bcc0' : '#94aab0') : '#5f6a68', 0, a + 0, 0); } }
   return pronto(v);
 }
+export function julioPrestes() {
+  // Estação Júlio Prestes, onde fica a Sala São Paulo (1938): pedra clara, janelões em arco e a torre do relógio
+  const v = new Vox(76), c = '#e6d3ad', trim = '#f4e8cc', o = { c, trim, base: '#cdbb98', shutter: null };
+  const alto = [{ h: 5.4, sill: 0.4, w: 2.2, wh: 4, step: 5, arch: true }, { h: 11, sill: 1.2, w: 2.8, wh: 8.4, step: 5, arch: true }];
+  for (const e of [-1, 1]) {
+    const y = bloco(v, { x: 0, z: e * 27, W: 34, D: 26, floors: alto, ...o, k: 1, seed: 41 + e, lit: 0.7 }); telhado(v, 0, y, e * 27, 34, 26, 5, ARDOSIA, 0.3);
+    for (const q of [-16, 0, 16]) pinaculo(v, 13, y, e * 27 + q, 1.1, 3.4, trim);
+  }
+  const y = bloco(v, { x: 2, z: 0, W: 20, D: 28, floors: [{ h: 6.4, n: 3, sill: 0.2, w: 3, wh: 5, arch: true }, { h: 13, n: 3, sill: 1, w: 3.2, wh: 10.4, arch: true }], ...o, k: 1.1, seed: 44, lit: 0.8 }); frontao(v, 16.2, y, 0, 15, 5, c, trim, '#c9a45a'); telhado(v, 0, y, 0, 20, 26, 5, ARDOSIA, 0.3);
+  // torre do relógio, na ponta
+  const Z = -51, t = bloco(v, { x: 2, z: Z, W: 13, D: 13, back: true, floors: [...alto, { h: 9, n: 2, sill: 1.4, w: 1.5, wh: 6, arch: true }, { h: 8, n: 1, sill: 7, w: 0.4, wh: 0.2, simple: true }, { h: 8, n: 3, sill: 1, w: 1.5, wh: 5.4, arch: true }], ...o, k: 1.1, seed: 47 });
+  for (let i = 0; i < 4; i++) { const f = new Vox(5); relogio(f, 0.4, 0, 0, 3.3); cola(v, f, 2 + Math.cos((i * Math.PI) / 2) * 6.5, 29.4, Z - Math.sin((i * Math.PI) / 2) * 6.5, (i * Math.PI) / 2); }
+  for (const a of [-1, 1]) for (const b of [-1, 1]) pinaculo(v, 2 + a * 6, t, Z + b * 6, 1.3, 5, trim);
+  telhado(v, 2, t, Z, 12, 12, 10, ARDOSIA, 0.1);
+  return pronto(v);
+}
 export function pinacoteca() {
   // Pinacoteca: tijolo aparente sem reboco, pórtico de colunas no centro, pavilhões nas pontas, claraboias
   const v = new Vox(75), c = '#cd8460', trim = '#b9694a', st = '#e3cfb0', o = { c, trim, base: '#d2bfa2' };

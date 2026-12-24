@@ -4,14 +4,15 @@ import { buildCorridor, lambert, geo } from './corridor.js';
 import { facadeMat } from './facade.js';
 import { buildings, trees, lamps, street, pieces, placeAt, box, M } from './props.js';
 import { ecletico, deco, moderno, tree, lamp, cafe, bench, stall, theatro2 } from './vox.js';
-import { se, patio, farol, martinelli, saoBento, luz, pinacoteca, direito, barBrahma as bar, telhado } from './marcos.js';
+import { se, patio, farol, martinelli, saoBento, luz, julioPrestes, pinacoteca, direito, barBrahma as bar, telhado } from './marcos.js';
+import { igreja } from './marcos2.js';
 import { italia } from './marcos4.js';
 import { mat, bx, windowRow, balustrade, column, pediment, hipRoof, gableRoof, tileMat } from './arch.js';
 
 // Centro de São Paulo ("Vale do Anhangabaú via Avenida São João"):
 // Viaduto do Chá, Sé, Pátio do Colégio, Farol Santander, São Bento, Luz, Pinacoteca, Arouche,
 // República, Itália, Copan, Galeria do Rock e Theatro Municipal. Traçado tirado do GPX (metros,
-// x para leste, z para sul), volta de 6,1 km.
+// x para leste, z para sul), volta de 6,1 km. Posição dos marcos: © colaboradores do OpenStreetMap.
 const AXIS = [
   [0, 0], [56, 44], [112, 88], [126, 109], [119, 124], [119, 145], [92, 199], [64, 254], [67, 274],
   [68, 298], [71, 318], [78, 331], [133, 343], [188, 355], [199, 348], [268, 364], [338, 379], [407, 394],
@@ -42,6 +43,14 @@ export const CENTRO = {
   build: (scene) => buildCorridor(scene, spec()),
 };
 
+// Coloca um prédio na posição do mapa (x = leste, z = sul)
+function noMapa(ctx, o, x, z, rot) {
+  o.position.set(x, 0, z);
+  o.rotation.y = rot;
+  ctx.group.add(o);
+  return o;
+}
+
 function spec() {
   const gray = ['#c9c4ba', '#b9b3a8', '#d6d0c4', '#a9aaa6', '#c2b8a6', '#9fa5a8', '#d9cdb6'];
   return {
@@ -54,23 +63,23 @@ function spec() {
     sunPos: [0.62, 0.66, -0.72], sunGlow: 0.25, night: 0.55,
     fogNear: 60, fogFar: 1100,
     bands: [
-      { from: -12.6, to: 12.6, color: '#d9d0c1', y: 0.02, tex: 'slab', texM: 5 },
+      { from: -12.6, to: 12.6, color: '#d9d0c1', y: 0.02, tex: 'slab', texM: 5, s: [0, I0] },
+      { from: -7, to: 7, color: '#d9d0c1', y: 0.02, tex: 'slab', texM: 5, s: [I0, I1] },
+      { from: -12.6, to: 12.6, color: '#d9d0c1', y: 0.02, tex: 'slab', texM: 5, s: [I1, 6140] },
       { from: 4.4, to: 6.8, color: '#ffffff', y: 0.04, tex: 'mosaic', texM: 4.8 },
       { from: -6.8, to: -4.4, color: '#ffffff', y: 0.04, tex: 'mosaic', texM: 4.8 },
       // o piso dos largos para onde o vale do Anhangabaú passa por baixo do viaduto
-      ...[[0, V0], [V1, 6140]].flatMap((r) => [
+      ...[[0, V0], [V1, I0], [I1, 6140]].flatMap((r) => [
         { from: 12.6, to: 34, color: '#c9bfb0', y: 0, tex: 'slab', texM: 6, s: r },
         { from: -34, to: -12.6, color: '#c9bfb0', y: 0, tex: 'slab', texM: 6, s: r },
       ]),
     ],
-    groundHole: (axis) => [[V0 + 2, -150], [V1 - 2, -150], [V1 - 2, 150], [V0 + 2, 150]].map(([s, l]) => {
-      const p = axis.at(s, l);
-      return [p.x, p.z];
-    }),
+    groundHole: bordaVale,
     props: [
       street(PREDIOS, { key: 'centro', front: 12.6, skip: clear, salt: 41 }),
       buildings({ every: 26, offset: [48, 110], h: [30, 110], colors: gray, salt: 12, skip: clear, clearance: 34, styles: ['grid', 'band', 'tall'] }),
       trees({ every: 21, offset: [7.6, 7.6], prob: 0.6, size: [1.7, 2.4], trunk: [3, 3.8], skip: overVale }),
+      trees({ every: 7, offset: [17, 70], sides: [-1], prob: 0.9, salt: 43, size: [2.6, 4.4], trunk: [4, 7], skip: (s) => s < 3345 || s > 3500 }), // Parque da Luz
       lamps({ every: 21, offset: [7.8, 7.8], sides: [-1, 1], model: 'classic', height: 5, skip: overVale }),
       pieces(() => [bench()], { key: 'banco', every: 27, offset: [8.2, 8.2], prob: 0.5, skip: overVale }),
       pieces(() => [cafe()], { key: 'cafe', every: 40, offset: [9.8, 9.8], prob: 0.55, skip: clear, salt: 66 }),
@@ -78,23 +87,33 @@ function spec() {
     landmarks: [
       { name: 'Viaduto do Chá', fact: 'sobre o Anhangabaú', s: 85, build: (ctx, s) => viaduto(ctx, s) },
       { name: 'Praça do Patriarca', s: 168, build: (ctx, s) => placeAt(ctx, patriarca(), s, 34) },
-      { name: 'Faculdade de Direito', s: 491, build: (ctx, s) => placeAt(ctx, direito(), s, -62) },
-      { name: 'Catedral da Sé', fact: 'neogótica, inaugurada em 1954', s: 860, build: (ctx, s) => placeAt(ctx, se(), s, -44) },
-      { name: 'Pátio do Colégio', fact: 'onde a cidade nasceu, em 1554', s: 1370, build: (ctx, s) => placeAt(ctx, patio(), s, -30) },
-      { name: 'Farol Santander', fact: 'antigo Banespa, 1947', s: 1740, build: (ctx, s) => { // fecha a perspectiva da São João, como na vida real
-        const f = placeAt(ctx, farol(), s, 52); f.position.set(429, 0, -123); f.rotation.y = 0.55; } },
-      { name: 'Edifício Martinelli', fact: 'de 1929', s: 1880, build: (ctx, s) => { placeAt(ctx, martinelli(), s, 32).rotation.y += Math.PI; } },
-      { name: 'Mosteiro de São Bento', s: 2010, build: (ctx, s) => placeAt(ctx, saoBento(), s, -30) },
-      { name: 'Estação da Luz', fact: 'de 1901', s: 3160, build: (ctx, s) => placeAt(ctx, luz(), s, -44) },
-      { name: 'Pinacoteca', s: 3320, build: (ctx, s) => placeAt(ctx, pinacoteca(), s, -62) },
-      { name: 'Largo do Arouche', s: 4970, build: (ctx, s) => arouche(ctx, s, -30) },
-      { name: 'Praça da República', s: 5300, build: (ctx, s) => praca(ctx, s, -80) },
-      { name: 'Edifício Itália', fact: '165 m de altura', s: 5370, build: (ctx, s) => placeAt(ctx, italia(), s, -170) },
-      { name: 'Bar Brahma', s: 5470, build: (ctx, s) => placeAt(ctx, barBrahma(), s, -26) },
-      { name: 'Copan', fact: 'Oscar Niemeyer, 1966', s: 5500, build: (ctx, s) => placeAt(ctx, copan(), s, -210) },
-      { name: 'Galeria do Rock', s: 5590, build: (ctx, s) => placeAt(ctx, galeria(), s, -42) },
+      { name: 'Faculdade de Direito', s: 475, build: (ctx, s) => placeAt(ctx, direito(), s, -62) },
+      { name: 'Catedral da Sé', fact: 'neogótica, inaugurada em 1954', s: 850, build: (ctx, s) => placeAt(ctx, se(), s, -58) },
+      { name: 'Pátio do Colégio', fact: 'onde a cidade nasceu, em 1554', s: 1500, build: (ctx, s) => placeAt(ctx, patio(), s, -36) },
+      { name: 'Farol Santander', fact: 'antigo Banespa, 1947', s: 1765, build: (ctx) => noMapa(ctx, farol(), 418, -76, 0.55) },
+      { name: 'Edifício Martinelli', fact: 'de 1929', s: 1860, build: (ctx) => noMapa(ctx, martinelli(), 306, -103, 0.53) },
+      { name: 'Mosteiro de São Bento', s: 2000, build: (ctx, s) => placeAt(ctx, saoBento(), s, -30) },
+      { name: 'Viaduto Santa Ifigênia', fact: 'de ferro, veio da Bélgica em 1913', s: 2150, at: [40, 6], build: (ctx) => {
+        placeAt(ctx, santaIfigenia(), (I0 + I1) / 2, 0);
+      } },
+      { name: 'Igreja de Santa Ifigênia', s: 2405, build: (ctx, s) => placeAt(ctx, igreja({ c: '#e2d6c0', trim: '#c9b48e', W: 18, D: 30, torres: 1, seed: 96 }).mesh(true), s, 32).rotation.y += Math.PI },
+      { name: 'Estação da Luz', fact: 'de 1901', s: 3145, build: (ctx, s) => placeAt(ctx, luz(), s, -44) },
+      { name: 'Pinacoteca', s: 3262, build: (ctx) => noMapa(ctx, pinacoteca(), 412, -1338, -2.83) },
+      { name: 'Sala São Paulo', fact: 'na Estação Júlio Prestes, de 1938', s: 3790, build: (ctx, s) => placeAt(ctx, julioPrestes(), s, -50) },
+      { name: 'Largo do Arouche', s: 4940, build: (ctx, s) => arouche(ctx, s, -34) },
+      { name: 'Copan', fact: 'Oscar Niemeyer, 1966', s: 5210, build: (ctx) => noMapa(ctx, copan(), -637, 15, 2.5) },
+      { name: 'Praça da República', s: 5316, build: (ctx, s) => praca(ctx, s, -190) },
+      { name: 'Edifício Itália', fact: '165 m de altura', s: 5360, build: (ctx) => noMapa(ctx, italia(), -546, -103, 0.93) },
+      { name: 'Bar Brahma', s: 5434, build: (ctx, s) => placeAt(ctx, barBrahma(), s, -26) },
+      { name: 'Galeria do Rock', s: 5672, build: (ctx, s) => {
+        placeAt(ctx, galeria(), s, -42);
+        // Largo do Paissandu, em frente: a igreja amarela do Rosário dos Homens Pretos
+        placeAt(ctx, igreja({ c: '#f0cd6e', trim: '#fbf3dc', W: 14, D: 22, torres: 1, seed: 98 }).mesh(true), 5692, 46).rotation.y += Math.PI;
+        for (const [d, l] of [[-30, 26], [-14, 40], [36, 30], [44, 48]]) placeAt(ctx, tree(140 + d, 6, 3).mesh(true), s + d, l);
+      } },
       { name: 'Theatro Municipal', s: 5990, fact: 'inaugurado em 1911', build: (ctx, s) => ramos(ctx, s) },
     ],
+    decor: pracaSe,
   };
 }
 
@@ -121,18 +140,81 @@ const PREDIOS = () => {
 
 // Viaduto do Chá: o tabuleiro vai de V0 a V1 (trecho reto do começo da volta)
 const V0 = 30, V1 = 140;
-const overVale = (s) => s > V0 - 2 && s < V1 + 2;
+// Viaduto Santa Ifigênia: a rota passa por cima dele, 490 m ao norte, no mesmo vale
+const I0 = 2084, I1 = 2328, FUNDO = -16;
+const overVale = (s) => (s > V0 - 2 && s < V1 + 2) || (s > I0 - 2 && s < I1 + 2);
+// Contorno do Vale do Anhangabaú, de um viaduto ao outro
+function bordaVale(axis) {
+  const at = (s, l) => { const p = axis.at(s, l); return [p.x, p.z]; };
+  return [at(V0 + 2, -150), at(V1 - 2, -150), at(V1 - 2, 40), [252, -40], [318, -170], at(I0 + 2, 30), at(I0 + 2, -95), at(I1 - 2, -95), at(I1 - 2, 30), [160, -330], [122, -190], [106, -70], at(V0 + 2, 40)];
+}
 
 // Áreas abertas sem prédios repetidos (praças e marcos grandes)
 function clear(s, side) {
-  const zones = [[V0 - 4, V1 + 4, 0], [0, V0, -1], [V1, 190, -1], [V1, 200, 1], [440, 540, -1], [6080, 6140, 0], [780, 950, -1], [1310, 1440, -1], [1680, 1950, 1], [1950, 2080, -1],
-    [3080, 3250, -1], [3260, 3390, -1], [4920, 5030, -1], [5220, 5640, -1], [5930, 6060, -1]];
+  const zones = [[V0 - 4, V1 + 4, 0], [0, V0, -1], [V1, 215, -1], [V1, 205, 1], [430, 540, -1], [6060, 6140, 0], [780, 950, -1], [752, 1090, 1], [1435, 1570, -1], [1690, 1950, 1], [1950, I0, 0], [I0, I1 + 8, 0],
+    [2375, 2435, 1], [3070, 3190, -1], [3190, 3510, -1], [3720, 3860, -1], [3880, 4040, 1], [4890, 5000, -1], [5150, 5500, -1], [5632, 5715, -1], [5632, 5745, 1], [5930, 6060, -1]];
   return zones.some(([a, b, sd]) => s > a && s < b && (sd === 0 || sd === side));
 }
 
+function pracaSe(ctx) {
+  // Praça da Sé: o largo comprido em frente à catedral, com palmeiras e canteiros
+  const g = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2).scale(62, 1, 66), lambert('#cfc6b6'));
+  noMapa(ctx, g, 536, 414, 0.4).position.y = 0.012;
+  for (const [x, z] of [[498, 432], [520, 446], [545, 458], [500, 402], [528, 408], [556, 424], [582, 440], [532, 378], [560, 392], [586, 404]]) noMapa(ctx, tree(x, 6, 3).mesh(true), x, z, x);
+}
 
-
-
+function vale(ctx) {
+  // Vale do Anhangabaú, 16 m abaixo dos viadutos: piso claro, árvores, gente e os jatos d'água do Novo Anhangabaú
+  const b = bordaVale(ctx.axis), g = new THREE.Group(), I4 = new THREE.Matrix4(), r = ctx.rand;
+  const sh = new THREE.Shape(b.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const piso = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), mat('#d4cdbf'));
+  piso.position.y = FUNDO;
+  g.add(piso);
+  const dentro = (x, z) => { let c = false; for (let i = 0, j = b.length - 1; i < b.length; j = i++) if (b[i][1] > z !== b[j][1] > z && x < ((b[j][0] - b[i][0]) * (z - b[i][1])) / (b[j][1] - b[i][1]) + b[i][0]) c = !c; return c; };
+  let n = 0;
+  // prédios em volta do vale: do alto dos viadutos se vê o paredão dos dois lados
+  const cores = ['#e0cfae', '#c4bbae', '#d6c2a2', '#b4c0c8', '#e2bb9c'];
+  const blocos = new THREE.InstancedMesh(geo.box(), facadeMat('#ffffff', { style: 'grid', cellW: 5, cellH: 4.6, some: [300, 620] }), 80), eixoY = new THREE.Vector3(0, 1, 0);
+  const bloco = (x, y, z, W, H, D, rot, cor) => { blocos.setMatrixAt(n, I4.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(eixoY, rot), new THREE.Vector3(W, H, D))); blocos.setColorAt(n++, new THREE.Color(cor)); };
+  const rota = []; for (let s = 0; s < ctx.axis.length; s += 12) rota.push(ctx.axis.at(s));
+  const livre = (x, z) => !dentro(x, z) && rota.every((p) => Math.hypot(p.x - x, p.z - z) > 38) && Math.hypot(x - 306, z + 103) > 62 && Math.hypot(x - 418, z + 76) > 55;
+  b.forEach(([x, z], i) => {
+    const [x2, z2] = b[(i + 1) % b.length], L = Math.hypot(x2 - x, z2 - z), ux = (x2 - x) / L, uz = (z2 - z) / L;
+    for (let d = 18; d < L - 10; d += 36) {
+      const e = dentro(x + ux * d - uz * 4, z + uz * d + ux * 4) ? -1 : 1, X = x + ux * d - uz * 18 * e, Z = z + uz * d + ux * 18 * e;
+      if (!livre(X, Z)) continue;
+      const H = 34 + r() * 44, rot = -Math.atan2(uz, ux);
+      bloco(X, 0, Z, 33, H, 30, rot, cores[n % 5]);
+      g.add(noMapa(ctx, box(12, 4, 10, mat('#b8b0a2'), 0, H, 0), X, Z, rot).translateY(H + 2));
+    }
+  });
+  b.forEach(([x, z], i) => { const [x2, z2] = b[(i + 1) % b.length]; bloco((x + x2) / 2, FUNDO, (z + z2) / 2, Math.hypot(x2 - x, z2 - z) + 2, 15.9, 2, -Math.atan2(z2 - z, x2 - x), i % 2 ? '#c9c0b0' : '#b8b0a2'); });
+  // Mirante do Vale, o vizinho altíssimo do Viaduto Santa Ifigênia
+  bloco(292, FUNDO, -482, 38, 176, 62, -0.82, '#a9bcc6');
+  const solto = (folga) => { for (;;) { const x = -80 + r() * 480, z = -480 + r() * 660; if (dentro(x, z) && dentro(x + folga, z) && dentro(x - folga, z) && dentro(x, z + folga) && dentro(x, z - folga)) return [x, z]; } };
+  const nt = 70, trunks = new THREE.InstancedMesh(geo.cyl(6), mat('#7a6650'), nt), crowns = new THREE.InstancedMesh(geo.ball(1), mat('#5d8a3e'), nt);
+  for (let i = 0; i < nt; i++) {
+    const [x, z] = solto(12), k = 6 + r() * 4;
+    trunks.setMatrixAt(i, I4.makeTranslation(x, FUNDO, z).scale(new THREE.Vector3(0.5, 5, 0.5)));
+    crowns.setMatrixAt(i, I4.makeTranslation(x, FUNDO + 6, z).scale(new THREE.Vector3(k, k * 0.75, k)));
+  }
+  const nf = 130, folks = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.28, 1.1, 3, 6).translate(0, 0.85, 0), mat('#ffffff'), nf), tones = ['#2f4a6a', '#c8553d', '#e8e2d4', '#3a3a3a', '#f2c84b', '#6a8a4a', '#9a4a6a'];
+  for (let i = 0; i < nf; i++) {
+    const [x, z] = solto(5);
+    folks.setMatrixAt(i, I4.makeTranslation(x, FUNDO, z));
+    folks.setColorAt(i, new THREE.Color(tones[i % tones.length]));
+  }
+  // dois campos de jatos: um perto de cada viaduto
+  const jets = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.14, 1, 5).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#e8f4f8', transparent: true, opacity: 0.7, emissive: '#9fc8d8', emissiveIntensity: 0.3 }), 96);
+  let k = 0;
+  for (const [x, z] of [[118, -20], [236, -330]]) for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) {
+    const h = 1.2 + ((i * 7 + j * 3) % 5) * 0.45;
+    jets.setMatrixAt(k++, I4.makeTranslation(x + i * 5, FUNDO, z + j * 6).scale(new THREE.Vector3(1, h, 1)));
+  }
+  blocos.count = n;
+  g.add(trunks, crowns, folks, jets, blocos);
+  ctx.group.add(g);
+}
 
 function viaduto(ctx, s) {
   // Viaduto do Chá (1938): tabuleiro de concreto claro sobre arcos rasos, guarda-corpo art déco com
@@ -143,51 +225,8 @@ function viaduto(ctx, s) {
   const conc = mat('#d8d0c0'), concDark = mat('#bdb4a3'), stone = mat('#cfc7b6');
   const I4 = new THREE.Matrix4();
 
-  // piso do vale, com juntas da paginação
-  bx(g, 300, 0.3, VZ * 2, mat('#d4cdbf'), 0, FLOOR - 0.3, 0);
-  const joints = new THREE.InstancedMesh(new THREE.BoxGeometry(300, 0.04, 0.18), mat('#b3ab9c'), 24);
-  for (let i = 0; i < 24; i++) joints.setMatrixAt(i, I4.makeTranslation(0, FLOOR + 0.02, -VZ + (i + 0.5) * (VZ * 2 / 24)));
-  g.add(joints);
-  // muros do vale: as bases dos prédios que descem até o piso do Anhangabaú
-  const wallA = facadeMat('#bfb8aa', { style: 'tall', cellW: 4, cellH: 3.6 });
-  const wallB = facadeMat('#a9a59c', { style: 'grid', cellW: 3.6, cellH: 3.4 });
-  for (const z of [-VZ - 1, VZ + 1]) {
-    g.add(box(136, 16, 2, wallA, -82, FLOOR, z));
-    g.add(box(136, 16, 2, wallB, 82, FLOOR, z));
-    g.add(box(28, 16, 2, concDark, 0, FLOOR, z)); // encontro do viaduto
-  }
-  for (const x of [-151, 151]) g.add(box(2, 16, VZ * 2 + 4, wallB, x, FLOOR, 0));
-
-  // jatos d'água em dois campos, um de cada lado do viaduto
-  const jets = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.14, 1, 5).translate(0, 0.5, 0),
-    new THREE.MeshLambertMaterial({ color: '#e8f4f8', transparent: true, opacity: 0.7, emissive: '#9fc8d8', emissiveIntensity: 0.3 }), 96);
+  vale(ctx);
   let k = 0;
-  for (const side of [-1, 1]) for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) {
-    const h = 1.2 + ((i * 7 + j * 3) % 5) * 0.45;
-    I4.makeTranslation(side * (34 + i * 5), FLOOR, -15 + j * 6).scale(new THREE.Vector3(1, h, 1));
-    jets.setMatrixAt(k++, I4);
-  }
-  g.add(jets);
-  // árvores nas bordas do vale
-  const trunks = new THREE.InstancedMesh(geo.cyl(6), mat('#7a6650'), 28);
-  const crowns = new THREE.InstancedMesh(geo.ball(1), mat('#5d8a3e'), 28);
-  k = 0;
-  for (const side of [-1, 1]) for (let i = 0; i < 7; i++) for (const z of [-VZ + 6, VZ - 6]) {
-    const x = side * (28 + i * 17);
-    trunks.setMatrixAt(k, I4.makeTranslation(x, FLOOR, z).scale(new THREE.Vector3(0.5, 4, 0.5)));
-    crowns.setMatrixAt(k++, I4.makeTranslation(x, FLOOR + 5.5, z).scale(new THREE.Vector3(6, 4.6, 6)));
-  }
-  g.add(trunks, crowns);
-  // gente passeando no vale
-  const folks = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.28, 1.1, 3, 6).translate(0, 0.85, 0), mat('#ffffff'), 70);
-  const tones = ['#2f4a6a', '#c8553d', '#e8e2d4', '#3a3a3a', '#f2c84b', '#6a8a4a', '#9a4a6a'];
-  for (let i = 0; i < 70; i++) {
-    const x = (ctx.rand() - 0.5) * 260, z = (ctx.rand() - 0.5) * (VZ * 2 - 10);
-    folks.setMatrixAt(i, I4.makeTranslation(x, FLOOR, z));
-    folks.setColorAt(i, new THREE.Color(tones[i % tones.length]));
-  }
-  g.add(folks);
-
   // tabuleiro: laje com frisos nas laterais
   bx(g, DW * 2, 2.2, HL * 2, conc, 0, -2.24, 0);
   for (const sx of [-1, 1]) {
@@ -249,12 +288,9 @@ function viaduto(ctx, s) {
   }
   g.add(pil, pilCap, post, arm, globe);
 
-  const si = santaIfigenia();
-  si.position.x = 112; // ao norte, no mesmo vale (distância real ~250 m, aqui encurtada)
-  g.add(si);
   placeAt(ctx, g, s, 0, 0);
   placeAt(ctx, shoppingLight(), V0 - 18, -34);
-  placeAt(ctx, matarazzo(), V1 + 18, -32);
+  placeAt(ctx, matarazzo(), V1 + 14, -36);
 }
 
 function shoppingLight() {
@@ -412,6 +448,7 @@ function arouche(ctx, s, lat) {
     for (let k = 0; k < 4; k++) st.add(box(0.8, 0.8, 0.8, lambert(cols[(i + k) % cols.length]), -1.8 + k * 1.2, 0, 2));
     placeAt(ctx, st, s - 35 + i * 10, lat - (i % 2) * 8);
   }
+  for (const [d, l] of [[-46, -22], [-30, -52], [-12, -20], [4, -50], [20, -58], [34, -24], [-20, -68], [12, -72], [44, -50]]) placeAt(ctx, tree(90 + d, 6, 3).mesh(true), s + d, l);
   const plaza = new THREE.Mesh(new THREE.PlaneGeometry(40, 100).rotateX(-Math.PI / 2), lambert('#bdb5a5'));
   placeAt(ctx, plaza, s, lat - 4, 0.02).rotation.y += Math.PI / 2;
 }
@@ -487,43 +524,43 @@ function barBrahma() {
 
 function santaIfigenia() {
   // Viaduto Santa Ifigênia (1913): ferro art nouveau belga, arcos treliçados sob o tabuleiro de pedestres,
-  // guarda-corpo de ferro e postes. Atravessa o mesmo vale, ao norte do Viaduto do Chá (distância encurtada).
+  // guarda-corpo de ferro e postes. A rota passa por cima dele, de ponta a ponta.
   const g = new THREE.Group();
   const iron = mat('#6f6a5a'), ironL = mat('#8a8470');
-  const HL = 53, FLOOR = -16;
-  bx(g, 12, 0.6, HL * 2, mat('#bdb5a5'), 0, -0.6, 0);
+  const HL = (I1 - I0) / 2, FLOOR = FUNDO, LG = 7.1;
+  bx(g, LG * 2, 0.6, HL * 2, mat('#bdb5a5'), 0, -0.62, 0);
   for (const sx of [-1, 1]) {
-    bx(g, 0.3, 0.9, HL * 2, ironL, sx * 6, -1.4, 0);
+    bx(g, 0.3, 0.9, HL * 2, ironL, sx * LG, -1.4, 0);
     // guarda-corpo com montantes
-    bx(g, 0.12, 0.1, HL * 2, iron, sx * 5.8, 1.1, 0);
-    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 1.1, 0.06), iron, 120);
+    bx(g, 0.12, 0.1, HL * 2, iron, sx * (LG - 0.2), 1.1, 0);
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 1.1, 0.06), iron, 300);
     const m = new THREE.Matrix4();
-    for (let i = 0; i < 120; i++) posts.setMatrixAt(i, m.makeTranslation(sx * 5.8, 0.55, -HL + (i + 0.5) * (HL * 2 / 120)));
+    for (let i = 0; i < 300; i++) posts.setMatrixAt(i, m.makeTranslation(sx * (LG - 0.2), 0.55, -HL + (i + 0.5) * (HL * 2 / 300)));
     g.add(posts);
   }
   // três arcos treliçados em cada lado
-  const spans = 3, sp = (HL * 2) / spans;
-  for (const sx of [-4.6, 4.6]) for (let k = 0; k < spans; k++) {
+  const spans = 4, sp = (HL * 2) / spans;
+  for (const sx of [-5.4, 5.4]) for (let k = 0; k < spans; k++) {
     const z0 = -HL + sp * k;
     const arc = new THREE.Mesh(new THREE.TorusGeometry(sp / 2, 0.45, 6, 24, Math.PI), iron);
     arc.rotation.y = Math.PI / 2;
-    arc.scale.set(1, 0.42, 1);
+    arc.scale.set(1, 0.27, 1);
     arc.position.set(sx, -9, z0 + sp / 2);
     g.add(arc);
     // montantes entre o arco e o tabuleiro
     for (let i = 1; i < 12; i++) {
       const u = -sp / 2 + (i / 12) * sp;
-      const yA = -9 + 0.42 * Math.sqrt(Math.max(0, (sp / 2) ** 2 - u * u));
+      const yA = -9 + 0.27 * Math.sqrt(Math.max(0, (sp / 2) ** 2 - u * u));
       bx(g, 0.18, -1.0 - yA, 0.18, ironL, sx, yA, z0 + sp / 2 + u);
     }
   }
   // pilares de ferro
-  for (let k = 1; k < spans; k++) for (const sx of [-4.6, 4.6]) bx(g, 1.1, -9 - FLOOR, 1.1, iron, sx, FLOOR, -HL + sp * k);
+  for (let k = 1; k < spans; k++) for (const sx of [-5.4, 5.4]) bx(g, 1.1, -9 - FLOOR, 1.1, iron, sx, FLOOR, -HL + sp * k);
   // postes art nouveau
-  for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) {
-    bx(g, 0.14, 4.4, 0.14, iron, sx * 5.8, 1.1, -HL + 8 + i * 18);
+  for (let i = 0; i < 13; i++) for (const sx of [-1, 1]) {
+    bx(g, 0.14, 4.4, 0.14, iron, sx * (LG - 0.2), 1.1, -HL + 8 + i * 18);
     const gl = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), mat('#fff6dc', { emissive: '#ffe6a8', emissiveIntensity: 0.5 }));
-    gl.position.set(sx * 5.8, 5.7, -HL + 8 + i * 18);
+    gl.position.set(sx * (LG - 0.2), 5.7, -HL + 8 + i * 18);
     g.add(gl);
   }
   return g;

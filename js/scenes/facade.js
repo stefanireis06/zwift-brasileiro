@@ -53,7 +53,7 @@ function facadeTexture(style) {
   return t;
 }
 
-export function facadeMat(color = '#ffffff', { style = 'grid', cellW = 3.4, cellH = 3.1, ground = 0, emissive = null } = {}) {
+export function facadeMat(color = '#ffffff', { style = 'grid', cellW = 3.4, cellH = 3.1, ground = 0, emissive = null, some = [80, 210] } = {}) {
   const mat = new THREE.MeshLambertMaterial({ color, map: facadeTexture(style) });
   if (emissive) {
     mat.emissive = new THREE.Color(emissive);
@@ -100,12 +100,12 @@ export function facadeMat(color = '#ffffff', { style = 'grid', cellW = 3.4, cell
         '#include <map_fragment>',
         `#include <map_fragment>
         // de longe as janelas viram um tom liso da parede: no pixel grosso elas só fariam chiado
-        float fFar = smoothstep( 80.0, 210.0, length( vViewPosition ) );
+        float fFar = smoothstep( ${some[0].toFixed(1)}, ${some[1].toFixed(1)}, length( vViewPosition ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, diffuse * vec3( 0.8, 0.8, 0.86 ), fFar );
         if (vRoof > 0.5) diffuseColor.rgb *= 0.78;
         if (uGround > 0.0 && vY < uGround && vRoof < 0.5) diffuseColor.rgb *= vY < uGround * 0.85 ? 0.42 : 0.9;`
       );
   };
-  mat.customProgramCacheKey = () => `facade-${style}-${cellW}-${cellH}-${ground}`;
+  mat.customProgramCacheKey = () => `facade-${style}-${cellW}-${cellH}-${ground}-${some}`;
   return mat;
 }
