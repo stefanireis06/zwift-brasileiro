@@ -136,10 +136,14 @@ function spec() {
       { name: 'Tibau', s: 15600, both: false, build: (ctx, s) => {
         ponte(ctx, 15632, 15680);
         // placa do bairro no retorno
-        const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.4), new THREE.MeshBasicMaterial({ map: signTexture('TIBAU', '#1f4f6a'), side: THREE.DoubleSide }));
-        sign.position.y = 3.2;
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.4), new THREE.MeshBasicMaterial({ map: signTexture('TIBAU', '#1f4f6a') }));
+        sign.position.set(0, 3.2, -0.03);
+        sign.rotation.y = Math.PI; // de frente para quem chega
+        const verso = sign.clone(); // e legível também para quem volta
+        verso.rotation.y = 0;
+        verso.position.z = 0.03;
         const g = new THREE.Group();
-        g.add(box(0.2, 3, 0.2, lambert('#8d938d'), -2.6), box(0.2, 3, 0.2, lambert('#8d938d'), 2.6), sign);
+        g.add(box(0.2, 3, 0.2, lambert('#8d938d'), -2.6), box(0.2, 3, 0.2, lambert('#8d938d'), 2.6), sign, verso);
         placeAt(ctx, g, s, -7);
       } },
     ],
