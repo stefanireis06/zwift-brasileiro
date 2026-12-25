@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { PixelPipeline } from './pixel.js';
 import { installLook, setupShadows, followShadow, makePetals, updatePetals, TIME, QUALITY } from './look.js';
+import { Stage } from './stage.js';
 import { SCENES } from './scenes/index.js';
 import { Race } from './race.js';
 import { Crowd } from './crowd.js';
@@ -67,6 +68,8 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 // Visual 16-bit: imagem pequena ampliada, paleta, traço perto e placas nítidas (js/pixel.js).
 // ?px=4 fixa o tamanho do pixel; ?nopx desliga (visual antigo, para comparar).
 const pixel = new PixelPipeline(renderer, { px: Number(params.get('px')) || 0, enabled: !params.has('nopx') });
+
+const stage = new Stage(renderer);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3500);
@@ -148,6 +151,7 @@ function loadScene(sc) {
   const key = JSON.stringify(on);
   if (world && current && current.id === sc.id && key === climaKey) return;
   climaKey = key;
+  stage.finish();
   Object.assign(CLIMA, on);
   for (const o of worldObjs) {
     scene.remove(o);
@@ -171,17 +175,7 @@ function loadScene(sc) {
   crowd.reset(world, sc);
   camPos.set(0, 0, 0);
   pixel.markSharp(scene);
-  prepare();
-}
-
-// Os shaders são compilados em segundo plano: o painel já responde enquanto o 3D fica pronto.
-let ready = false, prepId = 0;
-function prepare() {
-  const id = ++prepId;
-  ready = false;
-  const done = () => { if (id === prepId) ready = true; };
-  setTimeout(done, 6000); // se o aparelho não avisar que terminou, desenha assim mesmo
-  pixel.compile(scene, camera).then(done, done);
+  stage.begin(scene, runner.root); // céu e chão primeiro, o resto aos poucos (js/stage.js)
 }
 
 const scenesFor = (m) => SCENES.filter((s) => s.mode === m);
@@ -446,7 +440,7 @@ function renderPlan() {
     if (waiting) {
       // esqueleto com o formato do bloco de verdade
       $('planWhen').textContent = 'sex 25 dez, semana 4';
-      $('planTitle').textContent = 'Corrida leve';
+      $('planTitle').textContent = 'Treino do dia';
       $('planNote').textContent = '4,5 km, 39 min';
     }
     return;
@@ -465,7 +459,8 @@ function renderPlan() {
   $('planNote').textContent = note;
   $('planPrev').disabled = i <= 0;
   $('planNext').disabled = i >= list.length - 1;
-  const loaded = plan().planDate === dkey(d);
+  // se o plano mudou depois que ela carregou o dia, libera o botão para carregar de novo
+  const loaded = plan().planDate === dkey(d) && JSON.stringify(plan().segments) === JSON.stringify(w.segments);
   const btn = $('planLoad');
   btn.disabled = loaded;
   swap(btn, loaded);
@@ -1405,7 +1400,7 @@ window.__stats = { fps: 0 };
 let shown = false;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (document.visibilityState === 'hidden' || !world || (!ready && state === 'setup')) {
+  if (document.visibilityState === 'hidden' || !world) {
     last = now;
     return;
   }
@@ -1491,8 +1486,12 @@ function frame(now) {
   clima(rawDt, runnerDist, camera);
   race.update(now / 1000, rawDt, runnerDist, workout ? workout.elapsed : 0, state !== 'setup');
   world.update(now / 1000, runnerDist);
-  renderer.info.reset();
-  pixel.render(scene, camera);
+  const opening = stage.busy;
+  if (stage.next(now)) {
+    renderer.info.reset();
+    pixel.render(scene, camera);
+    stage.drawn();
+  }
   if (!shown) {
     shown = true;
     canvas.classList.add('on');
@@ -1509,6 +1508,12 @@ function frame(now) {
   }
 
   // Ajuste automático de resolução para manter a fluidez
+  // (a abertura não conta: preparar o cenário não é lentidão do aparelho)
+  if (opening) {
+    fpsFrames = 0;
+    fpsTime = 0;
+    return;
+  }
   fpsFrames++;
   fpsTime += rawDt;
   if (fpsTime >= 2) {
@@ -1544,7 +1549,10 @@ function showOwner(data) {
   owner = !!data;
   setPlans(data);
   planIdx = { run: null, bike: null };
-  $('codeBox').hidden = owner || waiting;
+  // código antigo: o plano mudou e só o link novo abre o atual; melhor sem plano do que com o errado
+  const old = !!(data && data.old);
+  $('codeBox').hidden = (owner && !old) || waiting;
+  $('codeOpen').firstChild.textContent = old ? 'O plano mudou: colar o link novo' : 'Tenho um código de treino';
   document.body.classList.toggle('visitor', !data);
 }
 showOwner(null);

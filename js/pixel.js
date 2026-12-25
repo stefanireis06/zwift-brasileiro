@@ -163,19 +163,6 @@ export class PixelPipeline {
     return n;
   }
 
-  // Prepara os shaders da cena com a mesma saída usada no desenho (imagem pequena)
-  compile(scene, camera) {
-    const r = this.renderer, mask = camera.layers.mask;
-    camera.layers.enable(SHARP_LAYER);
-    r.setRenderTarget(this.enabled ? this.rt : null);
-    try {
-      return r.compileAsync(scene, camera);
-    } finally {
-      r.setRenderTarget(null);
-      camera.layers.mask = mask;
-    }
-  }
-
   render(scene, camera) {
     const r = this.renderer;
     if (!this.enabled) {

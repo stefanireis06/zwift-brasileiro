@@ -31,9 +31,9 @@ const RUN_NAMES = {
   tempo2k: 'Tempo de 2 km', onOffKs: 'On/off de 1 km', hillRepeats: 'Tiros de subida', raceKs: 'Km no ritmo de prova',
   racePractice: 'Longão simulado de prova', race: 'Dia da prova',
 };
-const BIKE_DAYS = [0, 1, 3, 5]; // seg, ter, qui, sáb
 
-// Semanas do plano: { run: { start: [ano, mês, dia], weeks }, bike: { start, weeks } }.
+// O plano: { run: { start: [ano, mês - 1, dia], weeks: [[[dia da semana (0 = seg), tipo, km], ...], ...] },
+//            bike: { start, days: [[ano, mês, dia, minutos, tipo], ...] } }.
 // Visitante não tem plano. O conteúdo vem cifrado (js/owner.js).
 let DATA = null;
 export function setPlans(d) {
@@ -54,27 +54,17 @@ export function planned(mode) {
   const out = [];
   if (mode === 'run') {
     P.weeks.forEach((wk, w) => {
-      [2, 4, 6].forEach((dow, i) => {
-        const it = wk[i];
-        if (!it) return;
-        const [type, km] = it;
+      wk.forEach(([dow, type, km]) => {
         out.push({ date: addDays(START, w * 7 + dow), week: w + 1, type, km, title: RUN_NAMES[type] });
       });
     });
   } else {
-    P.weeks.forEach((wk, w) => {
-      wk.d.forEach((it, i) => {
-        if (!it) return;
-        const [type, min] = it;
-        const dow = BIKE_DAYS[i];
-        let note = '';
-        if (wk.swim && (dow === 0 || dow === 3)) note = 'Dia de natação. Sem aula, vale esta bike.';
-        if (type === 'opcional') note = 'Opcional, depois do longão de corrida.';
-        if (wk.light) note = note ? `${note} Semana leve.` : 'Semana leve.';
-        if (wk.race) note = 'Semana da prova.';
-        const title = type === 'aerobica' ? `Aeróbica de ${min} min` : type === 'leve' ? `Leve de ${min} min` : `Giro opcional de ${min} min`;
-        out.push({ date: addDays(START, w * 7 + dow), week: w + 1, type, min, title, note });
-      });
+    P.days.forEach(([y, mo, d, min, type]) => {
+      const date = new Date(y, mo - 1, d);
+      const week = Math.floor(Math.round((date - START) / 864e5) / 7) + 1;
+      const title = type === 'brick' ? `Bike de ${min} min antes da corrida` : type === 'aerobica' ? `Aeróbica de ${min} min` : `Leve de ${min} min`;
+      const note = type === 'brick' ? 'Brick: sai da bike e já corre, em até 10 min.' : '';
+      out.push({ date, week, type, min, title, note });
     });
   }
   cache[mode] = out;
@@ -148,10 +138,10 @@ export function buildWorkout(p, mode, S) {
       break;
     }
     case 'rolling400':
-      s = [warm(), ...reps(km > 4.6 ? 6 : 5, 0.4, F, minFor(0.4, E), E, 'Tiro de 400 m'), cool()];
+      s = [warm(), ...reps(5, 0.4, F, minFor(0.4, E), E, 'Tiro de 400 m'), cool()];
       break;
     case 'rep400':
-      s = [warm(), ...reps(8, 0.4, F, 1.5, W, 'Tiro de 400 m'), cool()];
+      s = [warm(), ...reps(km < 5 ? 6 : 8, 0.4, F, 1.5, W, 'Tiro de 400 m'), cool()];
       break;
     case 'rep1k':
       s = [warm(), ...reps(4, 1, T + 0.5, 2, W, 'Tiro de 1 km'), cool()];
@@ -165,6 +155,7 @@ export function buildWorkout(p, mode, S) {
     case 'onOffKs':
       s = [];
       for (let i = 0; i < 5; i++) s.push(seg(minFor(1, i % 2 ? E : T), i % 2 ? E : T, i % 2 ? 'Km leve' : 'Km forte'));
+      if (km > 5) s = [warm(), ...s, cool()];
       break;
     case 'hillRepeats':
       s = [warm(), ...reps(8, 0.25, r1(E + 0.5), 2, W, 'Subida: inclinação 6%'), cool()];
@@ -179,17 +170,16 @@ export function buildWorkout(p, mode, S) {
       s = [seg(minFor(km, R), R, 'Ritmo de prova')];
       break;
   }
-  // meta = o que os trechos somam (prova fica nos 21,1 km)
-  const total = s.reduce((a, x) => a + (x.min / 60) * x.kmh, 0);
-  // a distância do plano manda; se os trechos somam menos, ela segue no ritmo do último até completar
-  return { segments: s, goalKm: type === 'race' ? km : Math.max(km, Math.round(total * 10) / 10) };
+  // a distância do plano manda: se os trechos somam menos, segue no ritmo do último até completar;
+  // se somam mais, o treino termina quando a distância bate
+  return { segments: s, goalKm: km };
 }
 
 function buildBike(p, S) {
   const { type, min } = p;
   let s;
   if (type === 'aerobica') s = [seg(10, S.spin, 'Giro leve'), seg(min - 20, S.z2, 'Zona 2, respiração tranquila'), seg(10, S.spin, 'Giro leve')];
-  else if (type === 'leve') {
+  else if (type === 'leve' || type === 'brick') {
     const w = min <= 30 ? 5 : 10;
     s = [seg(w, S.spin, 'Giro leve'), seg(min - 2 * w, S.z2, 'Zona 2'), seg(w, S.spin, 'Giro leve')];
   } else s = [seg(5, S.spin, 'Giro leve'), seg(min - 10, S.z2, 'Zona 2'), seg(5, S.spin, 'Giro leve')];
